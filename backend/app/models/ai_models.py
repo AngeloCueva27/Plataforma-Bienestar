@@ -4,6 +4,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -119,6 +120,9 @@ class Documento(Base):
     hash_contenido = Column(String(64), nullable=False, unique=True, index=True)
     autorizado = Column(Boolean, nullable=False, default=True)
     activo = Column(Boolean, nullable=False, default=True)
+    licencia = Column(String(150), nullable=True)
+    fecha_documento = Column(Date, nullable=True)
+    es_demostracion = Column(Boolean, nullable=False, default=False)
     metadatos = Column(JSONType, nullable=True)
     fecha_creacion = Column(DateTime(timezone=True), server_default=func.now())
     fecha_actualizacion = Column(

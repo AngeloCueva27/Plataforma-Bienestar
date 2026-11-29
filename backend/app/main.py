@@ -1,15 +1,4 @@
 import traceback
-from app.routers import ai_router, ai_v1_router
-import app.models  # noqa: F401
-import app.models.user  # Registra el modelo User en SQLAlchemy
-import app.models.bienestar
-from app.routers import auth, bienestar, estadisticas, counselor, exportar, meta
-from app.routers import ai_alertas
-from app.routers import (
-    ai_recomendaciones,
-    ai_alertas,
-    especialista_validaciones,
-)
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,14 +6,23 @@ from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+import app.models  # noqa: F401
+import app.models.user  # Registra el modelo User en SQLAlchemy
+import app.models.bienestar  # noqa: F401
+from app.core.config import get_settings
 from app.core.inference_executor import shutdown_inference_executor
 from app.core.rate_limit import limiter
 from app.db.base import Base
 from app.db.session import engine
 from app.routers import (
+    ai_alertas,
+    ai_recomendaciones,
+    ai_router,
+    ai_v1_router,
     auth,
     bienestar,
     counselor,
+    especialista_validaciones,
     estadisticas,
     exportar,
     meta,
@@ -33,8 +31,10 @@ from app.routers import (
 )
 from app.services.ai_exceptions import AIServiceError
 
-# Genera las tablas en PostgreSQL si no existen
-Base.metadata.create_all(bind=engine)
+# Solo crea tablas automáticamente si DB_AUTO_CREATE_ALL=true (por defecto false;
+# en PostgreSQL el esquema se gestiona vía `alembic upgrade head`).
+if get_settings().DB_AUTO_CREATE_ALL:
+    Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Plataforma de Bienestar API",
@@ -45,8 +45,6 @@ app = FastAPI(
 # Integración del limitador de peticiones (Rate Limiter)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-app.include_router(ai_router.router)
-app.include_router(ai_v1_router.router)
 
 # Configuración de CORS para el Frontend
 origins = [
@@ -92,7 +90,6 @@ async def ai_service_exception_handler(request: Request, exc: AIServiceError):
 # Handler para capturar errores 500 no controlados sin romper las cabeceras CORS
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    # Imprime el error detallado en la consola de la terminal
     print("\n--- ERROR INTERNO CAPTURADO (500) ---")
     traceback.print_exc()
     print("-------------------------------------\n")
@@ -113,22 +110,18 @@ def on_shutdown():
     shutdown_inference_executor(wait=False)
 
 
-# Registros de routers
+# Registro único de routers (admin.py permanece inactivo intencionalmente)
+app.include_router(ai_router.router)
+app.include_router(ai_v1_router.router)
 app.include_router(auth.router)
 app.include_router(registro.router)
 app.include_router(bienestar.router)
 app.include_router(meta.router)
 app.include_router(estadisticas.router)
+app.include_router(estadisticas.router, prefix="/bienestar")
 app.include_router(recomendaciones.router)
 app.include_router(exportar.router)
 app.include_router(counselor.router)
-app.include_router(ai_alertas.router)
-
-# Inclusión de los routers en la aplicación
-app.include_router(auth.router)
-
-# EL TRUCO PARA EL DASHBOARD: Incluir estadísticas bajo el prefijo /bienestar
-app.include_router(estadisticas.router, prefix="/bienestar")
 app.include_router(ai_recomendaciones.router)
 app.include_router(ai_alertas.router)
 app.include_router(especialista_validaciones.router)

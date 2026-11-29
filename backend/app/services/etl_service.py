@@ -9,6 +9,7 @@ Flujo:
 
 from __future__ import annotations
 
+from datetime import date
 import hashlib
 import json
 import logging
@@ -101,9 +102,9 @@ def _find_split_point(text: str, start: int, target_end: int, min_chunk_chars: i
 def split_text_into_chunks(
     text: str,
     *,
-    chunk_size: int = 700,
-    chunk_overlap: int = 120,
-    min_chunk_chars: int = 80,
+    chunk_size: int = 380,
+    chunk_overlap: int = 60,
+    min_chunk_chars: int = 60,
 ) -> List[Dict[str, Any]]:
     """Divide texto limpio en fragmentos con solapamiento y metadatos de posición."""
     if chunk_overlap >= chunk_size:
@@ -233,6 +234,10 @@ def extract_text_from_file(file_path: str) -> Tuple[str, Dict[str, Any]]:
                 "categoria",
                 "url_o_referencia",
                 "autorizado",
+                "licencia",
+                "fecha_documento",
+                "es_demostracion",
+                "aviso_demostracion",
             ):
                 if key in data and data[key] is not None:
                     extracted_meta[key] = data[key]
@@ -318,11 +323,35 @@ class ETLService:
         if url_o_referencia is not None:
             url_o_referencia = str(url_o_referencia).strip() or None
 
+        licencia_raw = metadata.get("licencia")
+        licencia: Optional[str] = None
+        if licencia_raw is not None and str(licencia_raw).strip():
+            licencia = str(licencia_raw).strip()[:150]
+
+        fecha_raw = metadata.get("fecha_documento")
+        fecha_documento: Optional[date] = None
+        if isinstance(fecha_raw, date):
+            fecha_documento = fecha_raw
+        elif fecha_raw is not None and str(fecha_raw).strip():
+            try:
+                fecha_documento = date.fromisoformat(str(fecha_raw).strip())
+            except ValueError as exc:
+                raise ETLProcessingError(
+                    f"Formato inválido para 'fecha_documento': '{fecha_raw}'. Use YYYY-MM-DD."
+                ) from exc
+
+        es_demostracion = bool(metadata.get("es_demostracion", False))
+
         extra_meta = metadata.get("metadatos")
         if extra_meta is not None and not isinstance(extra_meta, dict):
             raise ETLProcessingError(
                 "El campo 'metadatos' debe ser un diccionario JSON serializable."
             )
+        doc_extra_meta = dict(extra_meta) if extra_meta else {}
+
+        aviso_demo = metadata.get("aviso_demostracion")
+        if aviso_demo is not None and str(aviso_demo).strip():
+            doc_extra_meta["aviso_demostracion"] = str(aviso_demo).strip()
 
         return {
             "titulo": titulo[:255],
@@ -332,7 +361,10 @@ class ETLService:
             "url_o_referencia": url_o_referencia[:500] if url_o_referencia else None,
             "autorizado": True,
             "activo": bool(metadata.get("activo", True)),
-            "metadatos": dict(extra_meta) if extra_meta else {},
+            "licencia": licencia,
+            "fecha_documento": fecha_documento,
+            "es_demostracion": es_demostracion,
+            "metadatos": doc_extra_meta,
         }
 
     def prepare_chunks(self, raw_text: str) -> Tuple[str, str, List[Dict[str, Any]]]:
@@ -378,6 +410,7 @@ class ETLService:
                 "titulo": validated_meta["titulo"],
                 "fuente": validated_meta["fuente"],
                 "categoria": validated_meta["categoria"],
+                "es_demostracion": validated_meta["es_demostracion"],
                 "hash_contenido": doc_hash,
                 "fragmentos_detectados": len(chunks),
                 "fragmentos_creados": 0,
@@ -408,6 +441,7 @@ class ETLService:
                 "titulo": existing_doc.titulo,
                 "fuente": existing_doc.fuente,
                 "categoria": existing_doc.categoria,
+                "es_demostracion": bool(existing_doc.es_demostracion),
                 "hash_contenido": doc_hash,
                 "fragmentos_detectados": len(chunks),
                 "fragmentos_creados": 0,
@@ -428,6 +462,9 @@ class ETLService:
                 doc_obj.url_o_referencia = validated_meta["url_o_referencia"]
                 doc_obj.autorizado = validated_meta["autorizado"]
                 doc_obj.activo = validated_meta["activo"]
+                doc_obj.licencia = validated_meta["licencia"]
+                doc_obj.fecha_documento = validated_meta["fecha_documento"]
+                doc_obj.es_demostracion = validated_meta["es_demostracion"]
                 doc_obj.metadatos = validated_meta["metadatos"]
 
                 db.query(FragmentoDocumento).filter(
@@ -445,6 +482,9 @@ class ETLService:
                     hash_contenido=doc_hash,
                     autorizado=validated_meta["autorizado"],
                     activo=validated_meta["activo"],
+                    licencia=validated_meta["licencia"],
+                    fecha_documento=validated_meta["fecha_documento"],
+                    es_demostracion=validated_meta["es_demostracion"],
                     metadatos=validated_meta["metadatos"],
                 )
                 db.add(doc_obj)
@@ -458,6 +498,7 @@ class ETLService:
                     "titulo_documento": doc_obj.titulo,
                     "fuente": doc_obj.fuente,
                     "categoria": doc_obj.categoria,
+                    "es_demostracion": bool(doc_obj.es_demostracion),
                 }
                 fragment_models.append(
                     FragmentoDocumento(
@@ -480,6 +521,7 @@ class ETLService:
                 "titulo": doc_obj.titulo,
                 "fuente": doc_obj.fuente,
                 "categoria": doc_obj.categoria,
+                "es_demostracion": bool(doc_obj.es_demostracion),
                 "hash_contenido": doc_hash,
                 "fragmentos_detectados": len(chunks),
                 "fragmentos_creados": len(fragment_models),
@@ -513,6 +555,10 @@ class ETLService:
             "categoria",
             "url_o_referencia",
             "autorizado",
+            "licencia",
+            "fecha_documento",
+            "es_demostracion",
+            "aviso_demostracion",
         ):
             if key in extracted_meta:
                 merged_meta[key] = extracted_meta[key]

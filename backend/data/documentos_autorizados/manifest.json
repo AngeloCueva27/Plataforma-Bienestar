@@ -2,28 +2,40 @@
   {
     "archivo": "guia_bienestar_fisico.md",
     "titulo": "Guía Universitaria de Higiene del Sueño, Hidratación y Actividad Física",
-    "fuente": "Dirección de Bienestar Universitario - Área de Salud y Nutrición",
+    "fuente": "Material de demostración (sintético)",
     "tipo_documento": "guia",
     "categoria": "bienestar_fisico",
     "url_o_referencia": "institucional://bienestar/guias/bienestar-fisico-v1",
-    "autorizado": true
+    "autorizado": true,
+    "es_demostracion": true,
+    "licencia": "Material de demostración interno (uso académico/técnico, no oficial)",
+    "fecha_documento": "2026-11-27",
+    "aviso_demostracion": "Documento sintético de demostración técnica; no constituye guía institucional oficial."
   },
   {
     "archivo": "guia_bienestar_emocional.md",
-    "titulo": "Orientaciones para el Manejo del Estrés Académico y Autocuidado Emocional",
-    "fuente": "Dirección de Bienestar Universitario - Servicio de Psicopedagogía",
+    "titulo": "Guía de Manejo del Estrés Académico, Regulación Emocional y Rutas de Apoyo",
+    "fuente": "Material de demostración (sintético)",
     "tipo_documento": "guia",
     "categoria": "bienestar_emocional",
     "url_o_referencia": "institucional://bienestar/guias/bienestar-emocional-v1",
-    "autorizado": true
+    "autorizado": true,
+    "es_demostracion": true,
+    "licencia": "Material de demostración interno (uso académico/técnico, no oficial)",
+    "fecha_documento": "2026-11-27",
+    "aviso_demostracion": "Documento sintético de demostración técnica; no constituye guía institucional oficial."
   },
   {
     "archivo": "guia_bienestar_academico.md",
     "titulo": "Manual de Hábitos de Estudio, Concentración y Gestión del Tiempo Universitario",
-    "fuente": "Dirección de Bienestar Universitario - Tutoría y Ciencias de la Educación",
+    "fuente": "Material de demostración (sintético)",
     "tipo_documento": "manual",
     "categoria": "bienestar_academico",
     "url_o_referencia": "institucional://bienestar/guias/bienestar-academico-v1",
-    "autorizado": true
+    "autorizado": true,
+    "es_demostracion": true,
+    "licencia": "Material de demostración interno (uso académico/técnico, no oficial)",
+    "fecha_documento": "2026-11-27",
+    "aviso_demostracion": "Documento sintético de demostración técnica; no constituye guía institucional oficial."
   }
 ]

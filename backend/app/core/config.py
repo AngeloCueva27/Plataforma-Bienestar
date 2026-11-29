@@ -33,6 +33,7 @@ class Settings(BaseSettings):
 
     # --- Seguridad y base de datos ---
     DATABASE_URL: Optional[str] = Field(default=None)
+    DB_AUTO_CREATE_ALL: bool = Field(default=False)
     SECRET_KEY: Optional[SecretStr] = Field(default=None)
     JWT_ALGORITHM: str = Field(default="HS256")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=1440, ge=5, le=43200)
@@ -65,9 +66,11 @@ class Settings(BaseSettings):
     )
     AI_EMBEDDING_DIMENSION: int = Field(default=384, ge=32, le=4096)
     AI_EMBEDDING_BATCH_SIZE: int = Field(default=32, ge=1, le=256)
-    AI_ETL_CHUNK_SIZE: int = Field(default=700, ge=100, le=4000)
-    AI_ETL_CHUNK_OVERLAP: int = Field(default=120, ge=0, le=1000)
-    AI_ETL_MIN_CHUNK_CHARS: int = Field(default=80, ge=20, le=1000)
+    # Ajustados a la ventana de 128 tokens de paraphrase-multilingual-MiniLM-L12-v2
+    AI_ETL_CHUNK_SIZE: int = Field(default=300, ge=100, le=2000)
+    AI_ETL_CHUNK_OVERLAP: int = Field(default=50, ge=0, le=500)
+    AI_ETL_MIN_CHUNK_CHARS: int = Field(default=50, ge=20, le=500)
+    AI_ETL_MAX_CHUNK_TOKENS: int = Field(default=110, ge=32, le=512)
     AI_RETRIEVAL_DEFAULT_LIMIT: int = Field(default=5, ge=1, le=50)
     AI_RETRIEVAL_MAX_LIMIT: int = Field(default=10, ge=1, le=50)
     AI_RETRIEVAL_MIN_SIMILARITY: float = Field(default=0.35, ge=0.0, le=1.0)
