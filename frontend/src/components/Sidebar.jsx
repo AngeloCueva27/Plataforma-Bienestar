@@ -36,7 +36,6 @@ export default function Sidebar() {
       path: '/admin/estudiantes', 
       label: 'Perfiles Estudiantiles', 
       icon: GraduationCap, 
-      // 👇 AQUÍ ESTÁ EL CAMBIO: Se agregaron los roles de los especialistas
       roles: ['admin', 'psicologo', 'nutricionista', 'educador', 'especialista'] 
     },
     { path: '/admin/auditoria', label: 'Auditoría', icon: ShieldCheck, roles: ['admin'] },

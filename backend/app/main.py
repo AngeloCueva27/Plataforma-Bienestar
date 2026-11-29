@@ -1,15 +1,14 @@
 import traceback
-from app.routers import ai_router
+from app.routers import ai_router, ai_v1_router
 import app.models  # noqa: F401
 import app.models.user  # Registra el modelo User en SQLAlchemy
 import app.models.bienestar
-from app.routers import auth, bienestar, estadisticas, counselor, exportar, meta 
+from app.routers import auth, bienestar, estadisticas, counselor, exportar, meta
 from app.routers import ai_alertas
 from app.routers import (
-    # ... tus otros routers existentes (auth, bienestar, ai_router, etc.)
-    ai_recomendaciones, # <--- Agrega este
-    ai_alertas,         # <--- Agrega este
-    especialista_validaciones # <--- Agrega este
+    ai_recomendaciones,
+    ai_alertas,
+    especialista_validaciones,
 )
 
 from fastapi import FastAPI, Request, status
@@ -18,6 +17,7 @@ from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+from app.core.inference_executor import shutdown_inference_executor
 from app.core.rate_limit import limiter
 from app.db.base import Base
 from app.db.session import engine
@@ -31,6 +31,7 @@ from app.routers import (
     recomendaciones,
     registro,
 )
+from app.services.ai_exceptions import AIServiceError
 
 # Genera las tablas en PostgreSQL si no existen
 Base.metadata.create_all(bind=engine)
@@ -45,6 +46,7 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(ai_router.router)
+app.include_router(ai_v1_router.router)
 
 # Configuración de CORS para el Frontend
 origins = [
@@ -67,6 +69,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+def _cors_headers_for_request(request: Request) -> dict:
+    request_origin = request.headers.get("origin")
+    if request_origin in origins:
+        return {
+            "Access-Control-Allow-Origin": request_origin,
+            "Access-Control-Allow-Credentials": "true",
+        }
+    return {}
+
+
+@app.exception_handler(AIServiceError)
+async def ai_service_exception_handler(request: Request, exc: AIServiceError):
+    return JSONResponse(
+        status_code=exc.http_status,
+        content=exc.to_dict(),
+        headers=_cors_headers_for_request(request),
+    )
+
+
 # Handler para capturar errores 500 no controlados sin romper las cabeceras CORS
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
@@ -75,13 +97,6 @@ async def global_exception_handler(request: Request, exc: Exception):
     traceback.print_exc()
     print("-------------------------------------\n")
 
-    # Mantiene las cabeceras CORS en respuestas con error
-    request_origin = request.headers.get("origin")
-    headers = {}
-    if request_origin in origins:
-        headers["Access-Control-Allow-Origin"] = request_origin
-        headers["Access-Control-Allow-Credentials"] = "true"
-
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
@@ -89,8 +104,14 @@ async def global_exception_handler(request: Request, exc: Exception):
             "message": "Ocurrió un error interno en el servidor",
             "detail": str(exc),
         },
-        headers=headers,
+        headers=_cors_headers_for_request(request),
     )
+
+
+@app.on_event("shutdown")
+def on_shutdown():
+    shutdown_inference_executor(wait=False)
+
 
 # Registros de routers
 app.include_router(auth.router)
@@ -112,9 +133,10 @@ app.include_router(ai_recomendaciones.router)
 app.include_router(ai_alertas.router)
 app.include_router(especialista_validaciones.router)
 
+
 @app.get("/", tags=["Health Check"])
 def read_root():
     return {
         "status": "ok",
-        "message": "API de Bienestar corriendo correctamente"
+        "message": "API de Bienestar corriendo correctamente",
     }

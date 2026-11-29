@@ -1,10 +1,15 @@
 from logging.config import fileConfig
+
 from alembic import context
+from dotenv import load_dotenv
+
+# Carga variables desde backend/.env en ejecución local sin sobrescribir entorno Docker
+load_dotenv(override=False)
 
 # Importa el engine y los modelos de tu app
-from app.db.base import Base
-from app.db.session import engine
-import app.models  # noqa: F401
+from app.db.base import Base  # noqa: E402
+from app.db.session import engine  # noqa: E402
+import app.models  # noqa: E402, F401
 
 config = context.config
 
@@ -19,7 +24,7 @@ def run_migrations_online() -> None:
     with engine.connect() as connection:
         context.configure(
             connection=connection,
-            target_metadata=target_metadata
+            target_metadata=target_metadata,
         )
 
         with context.begin_transaction():

@@ -1,0 +1,29 @@
+[
+  {
+    "archivo": "guia_bienestar_fisico.md",
+    "titulo": "Guía Universitaria de Higiene del Sueño, Hidratación y Actividad Física",
+    "fuente": "Dirección de Bienestar Universitario - Área de Salud y Nutrición",
+    "tipo_documento": "guia",
+    "categoria": "bienestar_fisico",
+    "url_o_referencia": "institucional://bienestar/guias/bienestar-fisico-v1",
+    "autorizado": true
+  },
+  {
+    "archivo": "guia_bienestar_emocional.md",
+    "titulo": "Orientaciones para el Manejo del Estrés Académico y Autocuidado Emocional",
+    "fuente": "Dirección de Bienestar Universitario - Servicio de Psicopedagogía",
+    "tipo_documento": "guia",
+    "categoria": "bienestar_emocional",
+    "url_o_referencia": "institucional://bienestar/guias/bienestar-emocional-v1",
+    "autorizado": true
+  },
+  {
+    "archivo": "guia_bienestar_academico.md",
+    "titulo": "Manual de Hábitos de Estudio, Concentración y Gestión del Tiempo Universitario",
+    "fuente": "Dirección de Bienestar Universitario - Tutoría y Ciencias de la Educación",
+    "tipo_documento": "manual",
+    "categoria": "bienestar_academico",
+    "url_o_referencia": "institucional://bienestar/guias/bienestar-academico-v1",
+    "autorizado": true
+  }
+]

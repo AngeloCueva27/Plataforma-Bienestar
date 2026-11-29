@@ -1,15 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { Moon, Brain, BookOpen, Activity, Droplet, Utensils, Target } from 'lucide-react';
+import { Moon, Brain, BookOpen, Activity, Droplet, Utensils, Target, Heart, Sparkles } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import ChatbotBienestar from '../components/ChatbotBienestar';
 import PatronBienestarCard from '../components/bienestar/PatronBienestarCard';
-import AlertasPreventivas from '../components/bienestar/AlertasPreventivas';
 
 export default function Dashboard() {
-  const { user } = useAuth(); // 1. Extraemos el usuario autenticado
+  const { user } = useAuth();
   
   const [estadisticas, setEstadisticas] = useState({
     promedio_sueno: 0,
@@ -20,12 +19,23 @@ export default function Dashboard() {
   
   const [historialGrafico, setHistorialGrafico] = useState([]); 
   const [cargando, setCargando] = useState(true);
+  
+  // NUEVO: Estado para controlar el modal de bienvenida
+  const [mostrarBienvenida, setMostrarBienvenida] = useState(false);
 
   useEffect(() => {
     // Si no es estudiante, evitamos hacer peticiones a la API y cortamos la carga
     if (user?.rol !== 'estudiante' && user?.rol !== 'user') {
       setCargando(false);
       return;
+    }
+
+    // LÓGICA DE BIENVENIDA PSICOLÓGICA
+    // Revisamos si ya le dimos la bienvenida en esta sesión para no saturarlo
+    const yaMostrada = sessionStorage.getItem('bienvenida_estudiante_mostrada');
+    if (!yaMostrada) {
+      setMostrarBienvenida(true);
+      sessionStorage.setItem('bienvenida_estudiante_mostrada', 'true');
     }
 
     const cargarDatos = async () => {
@@ -49,7 +59,7 @@ export default function Dashboard() {
     cargarDatos();
   }, [user]);
 
-  // 2. REDIRECCIONES DE SEGURIDAD (Siempre después de los hooks)
+  // REDIRECCIONES DE SEGURIDAD
   if (user?.rol === 'admin' || user?.es_admin) {
     return <Navigate to="/admin/usuarios" replace />;
   }
@@ -66,7 +76,6 @@ export default function Dashboard() {
     );
   }
 
-  // Cálculos dinámicos transdisciplinarios basados en los últimos 7 días
   const ultimos7Dias = historialGrafico.slice(0, 7);
   const calcPromedio = (campo) => {
     if (ultimos7Dias.length === 0) return 0;
@@ -75,13 +84,46 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 pb-10">
+    <div className="max-w-7xl mx-auto space-y-8 pb-10 relative">
       
+      {/* NUEVO: Modal de Bienvenida Psicológica */}
+      {mostrarBienvenida && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
+          <div className="bg-white p-8 md:p-10 rounded-3xl shadow-2xl max-w-lg w-full text-center transform transition-all animate-in fade-in zoom-in duration-300">
+            <div className="w-20 h-20 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-6 relative">
+              <Heart className="w-10 h-10 fill-rose-100" />
+              <Sparkles className="w-6 h-6 absolute -top-1 -right-1 text-amber-400" />
+            </div>
+            
+            <h2 className="text-2xl font-extrabold text-slate-800 mb-4">
+              ¡Qué alegría verte, {user?.nombre?.split(' ')[0] || 'estudiante'}!
+            </h2>
+            
+            <div className="space-y-4 text-slate-600 text-base leading-relaxed mb-8">
+              <p>
+                Queremos recordarte que <strong>este es tu espacio seguro</strong>. No importa si hoy fue un día de grandes logros o si apenas tuviste energía para lo básico; ambas cosas están bien y son completamente válidas.
+              </p>
+              <p>
+                El simple hecho de entrar aquí hoy demuestra que te importa tu bienestar. Respira profundo, ve a tu propio ritmo y recuerda que estamos aquí para acompañarte, un paso a la vez. 💙
+              </p>
+            </div>
+            
+            <button
+              onClick={() => setMostrarBienvenida(false)}
+              className="w-full bg-slate-800 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-slate-900 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+            >
+              Empezar mi día
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Encabezado */}
       <div>
         <h1 className="text-2xl font-bold text-slate-800">Panel Principal</h1>
         <p className="text-slate-500">Resumen integral transdisciplinario de tus métricas recientes.</p>
       </div>
+
 
       {/* Tarjetas de Métricas Originales */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -143,7 +185,6 @@ export default function Dashboard() {
          </div>
       </div>
 
-      {/* Tarjeta de Análisis de Patrones */}
       <PatronBienestarCard registros={ultimos7Dias} />
 
       {/* Gráfico de Evolución Temporal */}
@@ -156,9 +197,7 @@ export default function Dashboard() {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                 <XAxis dataKey="fecha" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip 
-                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
-                />
+                <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: '13px', paddingTop: '20px' }} />
                 <Line type="monotone" name="Estrés (1-10)" dataKey="nivel_estres" stroke="#f59e0b" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
                 <Line type="monotone" name="Estudio (hrs)" dataKey="horas_estudio" stroke="#10b981" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
@@ -173,7 +212,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* CHATBOT */}
       <div className="mt-8">
         <ChatbotBienestar />
       </div>

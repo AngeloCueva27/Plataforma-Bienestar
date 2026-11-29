@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:15-alpine
+    image: pgvector/pgvector:pg15
     container_name: bienestar_db
     restart: always
     environment:
@@ -8,9 +8,14 @@ services:
       POSTGRES_PASSWORD: postgrespassword
       POSTGRES_DB: bienestardb
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bienestardb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   backend:
     build: ./backend
@@ -21,12 +26,15 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/bienestardb
       SECRET_KEY: tu_clave_secreta_super_segura
+      HF_HOME: /app/.cache/huggingface
     env_file:
       - ./backend/.env
     volumes:
       - ./backend:/app
+      - huggingface_cache:/app/.cache/huggingface
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   frontend:
     build: ./frontend
@@ -39,3 +47,4 @@ services:
 
 volumes:
   postgres_data:
+  huggingface_cache:

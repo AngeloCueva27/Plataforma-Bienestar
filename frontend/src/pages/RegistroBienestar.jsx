@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, Brain, BookOpen, Send, AlertCircle, HeartPulse, Droplet, Utensils } from 'lucide-react';
+import { Activity, Brain, BookOpen, Send, AlertCircle, HeartPulse, Droplet, Utensils, CheckCircle } from 'lucide-react';
 import api from '../api/axios'; // o '../services/api' según tu estructura
 
 export default function RegistroBienestar() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [mensajeExito, setMensajeExito] = useState(null); // NUEVO: Estado para el mensaje de aliento
 
   const [formData, setFormData] = useState({
     horasSueno: '', comidasRealizadas: 3, vasosAgua: 0, actividadFisica: 'Ninguna', minutosActividadFisica: 0, nivelEnergia: 5,
@@ -17,6 +18,22 @@ export default function RegistroBienestar() {
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     setFormData({ ...formData, [name]: type === 'checkbox' ? checked : value });
+  };
+
+  // NUEVO: Función para determinar el mensaje según el estado de ánimo
+  const obtenerMensajeAliento = (estado) => {
+    switch (estado) {
+      case "Muy Bien":
+      case "Bien":
+        return "¡Qué excelente noticia! Sigue manteniendo esos buenos hábitos, vas por muy buen camino. 🌟";
+      case "Regular":
+        return "¡Buen trabajo registrando tu día! Estás en equilibrio. Cada día es una oportunidad para mejorar un poco más. 💪";
+      case "Mal":
+      case "Muy Mal":
+        return "Recuerda que los días difíciles no duran para siempre. Tómate un respiro, sé amable contigo mismo y pide ayuda si la necesitas. 🫂";
+      default:
+        return "¡Gracias por registrar tu bienestar hoy! Tu constancia rinde frutos.";
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -43,7 +60,10 @@ export default function RegistroBienestar() {
       };
 
       await api.post('/bienestar/registrar', payload);
-      navigate('/bienestar/dashboard');
+      
+      // NUEVO: En lugar de navegar de inmediato, mostramos el modal con el mensaje
+      setMensajeExito(obtenerMensajeAliento(formData.estadoAnimo));
+      
     } catch (error) {
       console.error(error);
       setError(error.response?.data?.detail || 'Error al guardar el registro. Inténtalo nuevamente.');
@@ -58,8 +78,29 @@ export default function RegistroBienestar() {
   const sliderClases = "w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600 mt-2";
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-12">
+    <div className="max-w-4xl mx-auto space-y-8 pb-12 relative">
       
+      {/* NUEVO: Modal de Éxito que se superpone cuando se guarda el registro */}
+      {mensajeExito && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4">
+          <div className="bg-white p-8 rounded-3xl shadow-2xl max-w-md w-full text-center transform transition-all scale-100">
+            <div className="w-16 h-16 bg-emerald-100 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-5">
+              <CheckCircle className="w-8 h-8" />
+            </div>
+            <h2 className="text-2xl font-bold text-slate-800 mb-3">¡Registro Exitoso!</h2>
+            <p className="text-slate-600 text-lg leading-relaxed mb-8">
+              {mensajeExito}
+            </p>
+            <button
+              onClick={() => navigate('/')} // Redirige al Dashboard al hacer clic
+              className="w-full bg-blue-600 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-200"
+            >
+              Continuar
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Encabezado Elegante */}
       <div className="text-center space-y-2 mt-4">
         <div className="inline-flex items-center justify-center p-3 bg-blue-50 text-blue-600 rounded-2xl mb-2">
