@@ -12,7 +12,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d bienestardb"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgrespassword"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -24,8 +24,8 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql://postgres:postgrespassword@db:5432/bienestardb
-      SECRET_KEY: tu_clave_secreta_super_segura
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en el archivo .env de la raiz}@db:5432/${POSTGRES_DB:-bienestardb}
+      SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY en el archivo .env de la raiz}
       HF_HOME: /app/.cache/huggingface
     env_file:
       - ./backend/.env

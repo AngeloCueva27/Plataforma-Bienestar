@@ -588,9 +588,12 @@ class GroundedChatService:
                 "motivo_estado": "recuperacion_sin_evidencia_suficiente",
             }
 
-        # 5. Verificación de clave LLM y construcción del prompt fundamentado
+        # 5. Verificación estricta de GROQ_API_KEY y GROQ_MODEL (sin modelo por defecto)
         api_key = settings.get_groq_api_key()
-        if not api_key:
+        try:
+            groq_model = settings.require_groq_model()
+        except LLMUnavailableError as exc:
+            logger.error("Configuración LLM incompleta en RFDL-03: %s", exc.message)
             disciplinas = self._derive_disciplines(selected_categories)
             msg_id = self._persist_turn(
                 db,
@@ -614,29 +617,38 @@ class GroundedChatService:
                 "evidencia_suficiente": True,
                 "citas_validadas": False,
                 "fuentes": [],
-                "modelo_llm": str(settings.GROQ_MODEL),
-                "motivo_estado": "groq_api_key_no_configurada",
+                "modelo_llm": None,
+                "motivo_estado": "groq_model_no_configurado",
             }
 
-        context_text, used_fragments = _build_context_block(
-            retrieved_fragments,
-            max_chars=int(settings.AI_CHAT_MAX_CONTEXT_CHARS),
-        )
-        fragments_by_id = {int(f["fragmento_id"]): f for f in used_fragments}
-
-        user_prompt = (
-            f"CATEGORÍAS TEMÁTICAS DETECTADAS (informativo, no diagnóstico): "
-            f"{', '.join(selected_categories)}\n\n"
-            f"FRAGMENTOS AUTORIZADOS DISPONIBLES:\n{context_text}\n"
-            f"CONSULTA ACTUAL DEL ESTUDIANTE:\n{cleaned_message}\n\n"
-            "Responde únicamente usando los fragmentos anteriores y devuelve JSON estricto."
-        )
-
-        llm_messages: List[Dict[str, str]] = [
-            {"role": "system", "content": GROUNDED_SYSTEM_PROMPT},
-            *recent_history,
-            {"role": "user", "content": user_prompt},
-        ]
+        if not api_key:
+            logger.error("Configuración LLM incompleta en RFDL-03: GROQ_API_KEY no configurada.")
+            disciplinas = self._derive_disciplines(selected_categories)
+            msg_id = self._persist_turn(
+                db,
+                conversation_id=conv.id,
+                user_text=cleaned_message,
+                assistant_text=MENSAJE_SERVICIO_NO_DISPONIBLE,
+                disciplinas=disciplinas,
+                fuentes=[],
+                requiere_apoyo_profesional=False,
+            )
+            return {
+                "conversacion_id": int(conv.id),
+                "mensaje_id": msg_id,
+                "estado": EstadoRespuestaChat.SERVICIO_NO_DISPONIBLE.value,
+                "es_diagnostico": False,
+                "aviso_alcance": AVISO_ALCANCE_CHAT,
+                "respuesta": MENSAJE_SERVICIO_NO_DISPONIBLE,
+                "categorias_tematicas": selected_categories,
+                "disciplinas": disciplinas,
+                "requiere_apoyo_profesional": False,
+                "evidencia_suficiente": True,
+                "citas_validadas": False,
+                "fuentes": [],
+                "modelo_llm": groq_model,
+                "motivo_estado": "groq_api_key_no_configurada",
+            }
 
         # 6. Llamada al LLM fuera del event loop con timeout configurado
         llm_timeout = float(settings.GROQ_TIMEOUT_SECONDS)
