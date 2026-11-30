@@ -1,18 +1,58 @@
 import api from './api';
 
 export const aiService = {
-  enviarMensajeChat: async (contenido) => {
-    const response = await api.post('/ai/chat', { contenido });
-    return response.data;
-  },
-  
-  obtenerHistorial: async () => {
-    const response = await api.get('/ai/historial');
+  /**
+   * Envía un mensaje al asistente fundamentado con citas (RFDL-03).
+   * @param {string} mensaje
+   * @param {object} [opciones]
+   * @param {number|null} [opciones.conversacionId]
+   * @param {string|null} [opciones.categoria]
+   * @param {number|null} [opciones.limiteFuentes]
+   */
+  enviarMensajeChat: async (mensaje, opciones = {}) => {
+    const payload = { mensaje };
+    if (opciones.conversacionId) payload.conversacion_id = opciones.conversacionId;
+    if (opciones.categoria) payload.categoria = opciones.categoria;
+    if (opciones.limiteFuentes) payload.limite_fuentes = opciones.limiteFuentes;
+
+    const response = await api.post('/api/v1/ai/chat', payload);
     return response.data;
   },
 
+  /**
+   * Obtiene el historial persistido (mensajes + fuentes) de una conversación RFDL-03.
+   * @param {number} conversacionId
+   */
+  obtenerHistorialConversacion: async (conversacionId) => {
+    const response = await api.get(`/api/v1/ai/chat/${conversacionId}/history`);
+    return response.data;
+  },
+
+  /**
+   * Búsqueda semántica directa sobre documentos autorizados (RFDL-02).
+   */
+  buscarConocimiento: async (consulta, opciones = {}) => {
+    const payload = { consulta };
+    if (opciones.limite) payload.limite = opciones.limite;
+    if (opciones.categoria) payload.categoria = opciones.categoria;
+
+    const response = await api.post('/api/v1/ai/search', payload);
+    return response.data;
+  },
+
+  /**
+   * Clasificación temática no diagnóstica (RFDL-01).
+   */
+  clasificarConsulta: async (texto) => {
+    const response = await api.post('/api/v1/ai/classify', { texto });
+    return response.data;
+  },
+
+  /**
+   * Limpia el historial previo del usuario (endpoint legacy si sigue activo).
+   */
   limpiarHistorial: async () => {
     const response = await api.delete('/ai/historial');
     return response.data;
-  }
+  },
 };
