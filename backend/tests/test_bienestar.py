@@ -1,4 +1,4 @@
-import pytest
+﻿import pytest
 from app.main import app
 from app.core.security import get_current_user
 from app.models.user import User
@@ -13,7 +13,7 @@ def client_autenticado(client):
 
 
 def test_registrar_bienestar_sin_token(client):
-    """Verifica rechazo 401 al intentar registrar sin autenticación."""
+    """Verifica rechazo 401 al intentar registrar sin autenticaciÃ³n."""
     payload = {
         "fecha": "2026-09-12",
         "horas_sueno": 7.5,
@@ -31,8 +31,8 @@ def test_validacion_datos_invalidos(client_autenticado):
     """Verifica rechazo 422 al enviar valores fuera de rango."""
     payload_invalido = {
         "fecha": "2026-09-12",
-        "horas_sueno": 30.0,  # Inválido (> 24)
-        "nivel_estres": 15,    # Inválido (> 10)
+        "horas_sueno": 30.0,  # InvÃ¡lido (> 24)
+        "nivel_estres": 15,    # InvÃ¡lido (> 10)
         "nivel_animo": 5,
         "horas_estudio": 4.0,
         "nivel_concentracion": 5,
@@ -59,4 +59,4 @@ def test_registrar_bienestar_exitoso(client_autenticado):
     }
     response = client_autenticado.post("/bienestar/registrar", json=payload_valido)
     assert response.status_code == 201
-    assert response.json()["user_id"] == 1
+    assert response.json()["usuario_id"] == 1

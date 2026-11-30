@@ -22,19 +22,18 @@ def exportar_registros_csv(
     usuario_actual: User = Depends(get_current_user),
 ):
     """Genera un archivo CSV con el historial de bienestar del usuario."""
-    query = db.query(RegistroBienestar).filter(RegistroBienestar.user_id == usuario_actual.id)
+    query = db.query(RegistroBienestar).filter(RegistroBienestar.usuario_id == usuario_actual.id)
 
     if fecha_inicio:
-        query = query.filter(RegistroBienestar.fecha >= fecha_inicio)
+        query = query.filter(RegistroBienestar.fecha_registro >= fecha_inicio)
     if fecha_fin:
-        query = query.filter(RegistroBienestar.fecha <= fecha_fin)
+        query = query.filter(RegistroBienestar.fecha_registro <= fecha_fin)
 
-    registros = query.order_by(RegistroBienestar.fecha.asc()).all()
+    registros = query.order_by(RegistroBienestar.fecha_registro.asc()).all()
 
     output = io.StringIO()
     writer = csv.writer(output)
 
-    # Encabezados coincidentes con el modelo de base de datos
     writer.writerow([
         "Fecha",
         "Horas Sueño",
@@ -46,12 +45,12 @@ def exportar_registros_csv(
 
     for r in registros:
         writer.writerow([
-            r.fecha.strftime("%Y-%m-%d %H:%M") if r.fecha else "",
+            r.fecha_registro.strftime("%Y-%m-%d %H:%M") if r.fecha_registro else "",
             r.horas_sueno,
             r.nivel_estres,
             r.nivel_animo,
             r.horas_estudio,
-            r.actividad_fisica,
+            r.minutos_actividad_fisica,
         ])
 
     output.seek(0)

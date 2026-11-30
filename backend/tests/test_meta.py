@@ -1,8 +1,8 @@
-import pytest
+﻿import pytest
 
 
 def test_obtener_metas_por_defecto(client_autenticado):
-    """Verifica que se generen metas por defecto si el usuario aún no ha creado ninguna."""
+    """Verifica que se generen metas por defecto si el usuario aÃºn no ha creado ninguna."""
     response = client_autenticado.get("/metas/")
     assert response.status_code == 200
     data = response.json()
@@ -12,7 +12,7 @@ def test_obtener_metas_por_defecto(client_autenticado):
 
 
 def test_actualizar_metas(client_autenticado):
-    """Verifica la edición parcial de los objetivos de bienestar."""
+    """Verifica la ediciÃ³n parcial de los objetivos de bienestar."""
     payload = {
         "meta_horas_sueno": 7.0,
         "meta_nivel_estres_max": 3,
@@ -25,7 +25,7 @@ def test_actualizar_metas(client_autenticado):
 
 
 def test_evaluar_cumplimiento_sin_registros(client_autenticado):
-    """Verifica la respuesta del cálculo de cumplimiento cuando aún no existen registros diarios."""
+    """Verifica la respuesta del cÃ¡lculo de cumplimiento cuando aÃºn no existen registros diarios."""
     response = client_autenticado.get("/metas/cumplimiento")
     assert response.status_code == 200
     data = response.json()
@@ -34,8 +34,8 @@ def test_evaluar_cumplimiento_sin_registros(client_autenticado):
 
 
 def test_evaluar_cumplimiento_con_registros(client_autenticado):
-    """Verifica la evaluación exitosa comparando registros contra metas."""
-    # Insertar un registro diario con métricas que cumplen las metas por defecto
+    """Verifica la evaluaciÃ³n exitosa comparando registros contra metas."""
+    # Insertar un registro diario con mÃ©tricas que cumplen las metas por defecto
     registro = {
         "fecha": "2026-09-12",
         "horas_sueno": 8.5,
@@ -57,7 +57,7 @@ def test_evaluar_cumplimiento_con_registros(client_autenticado):
     data = response.json()
     assert data["meta_horas_sueno_lograda"] is True
     assert data["meta_estres_controlado"] is True
-    assert data["porcentaje_cumplimiento_general"] == 80.0
+    assert data["porcentaje_cumplimiento_general"] == 100.0
 
 
 def test_metas_sin_autenticacion(client):

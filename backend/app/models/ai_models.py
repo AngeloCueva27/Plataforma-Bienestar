@@ -32,7 +32,7 @@ class RecomendacionIA(Base):
     prioridad = Column(String(20), nullable=False)  # baja, media, alta
     titulo = Column(String(150), nullable=False)
     contenido = Column(Text, nullable=False)
-    disciplinas = Column(JSONB, nullable=False)  # ej: ["Psicología", "Nutrición"]
+    disciplinas = Column(JSONType, nullable=False)  # ej: ["Psicología", "Nutrición"]
     disclaimer = Column(Text, nullable=False)
     estado = Column(String(20), default="activa")
     fecha_creacion = Column(DateTime(timezone=True), server_default=func.now())
@@ -63,7 +63,7 @@ class MensajeChat(Base):
     conversacion_id = Column(Integer, ForeignKey("conversaciones_chat.id"), nullable=False)
     emisor = Column(String(20), nullable=False)  # usuario, asistente, sistema
     contenido = Column(Text, nullable=False)
-    disciplinas = Column(JSONB, nullable=True)
+    disciplinas = Column(JSONType, nullable=True)
     fuentes = Column(JSONType, nullable=True)
     requiere_apoyo_profesional = Column(Boolean, default=False)
     fecha_creacion = Column(DateTime(timezone=True), server_default=func.now())
@@ -79,7 +79,7 @@ class AlertaBienestar(Base):
     titulo = Column(String(150), nullable=False)
     descripcion = Column(Text, nullable=False)
     recomendacion = Column(Text, nullable=False)
-    disciplinas = Column(JSONB, nullable=False)
+    disciplinas = Column(JSONType, nullable=False)
     requiere_apoyo_profesional = Column(Boolean, default=False)
     leida = Column(Boolean, default=False)
     fecha_creacion = Column(DateTime(timezone=True), server_default=func.now())

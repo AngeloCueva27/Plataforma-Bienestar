@@ -70,8 +70,8 @@ def evaluar_cumplimiento(
         func.avg(RegistroBienestar.nivel_estres).label("avg_estres"),
         func.avg(RegistroBienestar.nivel_animo).label("avg_animo"),
         func.avg(RegistroBienestar.horas_estudio).label("avg_estudio"),
-        func.avg(RegistroBienestar.actividad_fisica).label("avg_ejercicio"),
-    ).filter(RegistroBienestar.user_id == usuario_actual.id).first()
+        func.avg(RegistroBienestar.minutos_actividad_fisica).label("avg_ejercicio"),
+    ).filter(RegistroBienestar.usuario_id == usuario_actual.id).first()
 
     avg_sueno = stats.avg_sueno or 0.0
     avg_estres = stats.avg_estres or 0.0
