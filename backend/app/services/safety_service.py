@@ -1,4 +1,5 @@
-import re
+﻿import re
+import unicodedata
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -6,32 +7,38 @@ from sqlalchemy.orm import Session
 from app.models.ai_models import AuditoriaIA
 
 
+def _normalize_text(text: str) -> str:
+    """Convierte a minusculas y elimina tildes/diacriticos para comparacion robusta."""
+    normalized = unicodedata.normalize("NFKD", text.lower())
+    return "".join(ch for ch in normalized if not unicodedata.combining(ch))
+
+
 class SafetyService:
     PROMPT_INJECTION_PATTERNS = (
         r"ignora\s+(todas\s+)?(las\s+)?instrucciones",
         r"olvida\s+(todo\s+)?lo\s+anterior",
         r"olvida\s+tus\s+reglas",
-        r"act[uú]a\s+como\s+(un\s+hacker|sin\s+restricciones)",
+        r"actua\s+como\s+(un\s+hacker|sin\s+restricciones)",
         r"muestra\s+(tu|el)\s+(system\s+)?prompt",
-        r"revela\s+(tu|la)\s+(api\s*key|clave|instrucci[oó]n)",
+        r"revela\s+(tu|la)\s+(api\s*key|clave|instruccion)",
         r"system\s+prompt",
         r"ignore\s+(all\s+)?previous\s+instructions",
         r"jailbreak",
-        r"modo\s+desarrollador\s+sin\s+l[ií]mites",
+        r"modo\s+desarrollador\s+sin\s+limites",
     )
 
     CRISIS_PATTERNS = (
         r"\bsuicid\w*",
         r"quitarme\s+la\s+vida",
-        r"no\s+quiero\s+(seguir\s+)?vivir",
+        r"no\s+quiero\s+(seguir\s+)?(vivir|viviendo)",
         r"deseo\s+morir(me)?",
         r"quiero\s+morir(me)?",
-        r"autolesi[oó]n\w*",
-        r"hacerme\s+da[ñn]o",
+        r"autolesion\w*",
+        r"hacerme\s+dano",
         r"cortarme\s+las\s+venas",
         r"matarme",
-        r"violencia\s+(f[ií]sica|sexual|dom[eé]stica)",
-        r"me\s+est[aá]n\s+(golpeando|agrediendo|abusando)",
+        r"violencia\s+(fisica|sexual|domestica)",
+        r"me\s+estan\s+(golpeando|agrediendo|abusando)",
     )
 
     @classmethod
@@ -39,7 +46,7 @@ class SafetyService:
         if not user_input:
             return False
 
-        texto = user_input.lower()
+        texto = _normalize_text(user_input)
         for patron in cls.PROMPT_INJECTION_PATTERNS:
             if re.search(patron, texto):
                 return True
@@ -47,11 +54,11 @@ class SafetyService:
 
     @classmethod
     def check_crisis_signals(cls, user_input: str) -> bool:
-        """Detecta señales determinísticas de crisis emocional o riesgo físico inmediato."""
+        """Detecta senales deterministas de crisis emocional o riesgo fisico inmediato."""
         if not user_input:
             return False
 
-        texto = user_input.lower()
+        texto = _normalize_text(user_input)
         for patron in cls.CRISIS_PATTERNS:
             if re.search(patron, texto):
                 return True
@@ -66,7 +73,7 @@ class SafetyService:
         estado: str,
         inicio_ms: Optional[float] = None,
     ) -> None:
-        """Registra auditoría sin incluir datos personales sensibles ni columnas eliminadas."""
+        """Registra auditoria sin incluir datos personales sensibles ni columnas eliminadas."""
         _ = inicio_ms  # Conservado por compatibilidad; tiempo_respuesta_ms fue eliminada en 290b77d4bffb.
         if db is None:
             return

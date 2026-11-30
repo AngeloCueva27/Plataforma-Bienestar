@@ -1,6 +1,7 @@
 """Router /api/v1/ai para los requerimientos inteligentes RFDL-01, RFDL-02 y RFDL-03."""
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -68,7 +69,8 @@ async def classify_query(
     result = await classifier.classify_async(payload.texto, allow_fallback=True)
 
     estado_auditoria = "respaldo" if result.get("respaldo_activo") else "exitoso"
-    SafetyService.registrar_auditoria(
+    await run_in_threadpool(
+        SafetyService.registrar_auditoria,
         db=db,
         usuario_id=current_user.id,
         modulo="clasificacion",
@@ -104,7 +106,7 @@ async def search_knowledge(
     current_user: User = Depends(get_current_user),
     retrieval: RetrievalService = Depends(get_retrieval_service),
 ) -> SearchResponse:
-    """Ejecuta recuperación semántica sin bloquear el event loop durante el embedding."""
+    """Ejecuta recuperación semántica sin bloquear el event loop durante el embedding ni la BD."""
     _ = request  # Requerido por slowapi para aplicar límites de tasa.
     categoria_val = payload.categoria.value if payload.categoria else None
     result = await retrieval.search_async(
@@ -115,7 +117,8 @@ async def search_knowledge(
     )
 
     estado_auditoria = "exitoso" if result.get("evidencia_suficiente") else "sin_evidencia"
-    SafetyService.registrar_auditoria(
+    await run_in_threadpool(
+        SafetyService.registrar_auditoria,
         db=db,
         usuario_id=current_user.id,
         modulo="busqueda",
@@ -170,7 +173,8 @@ async def grounded_chat(
         "bloqueada_seguridad": "bloqueada",
         "servicio_no_disponible": "error",
     }
-    SafetyService.registrar_auditoria(
+    await run_in_threadpool(
+        SafetyService.registrar_auditoria,
         db=db,
         usuario_id=current_user.id,
         modulo="chatbot",
@@ -190,7 +194,7 @@ async def grounded_chat(
     },
     summary="Historial persistido de conversación fundamentada (RFDL-03)",
 )
-async def get_grounded_chat_history(
+def get_grounded_chat_history(
     conversacion_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),

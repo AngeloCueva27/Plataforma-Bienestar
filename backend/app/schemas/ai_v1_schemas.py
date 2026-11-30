@@ -1,6 +1,6 @@
 """Esquemas Pydantic v2 para los endpoints /api/v1/ai (RFDL-01, RFDL-02 y RFDL-03)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
@@ -111,6 +111,9 @@ class RetrievedFragment(BaseModel):
     tipo_documento: str
     categoria: Optional[str] = None
     url_o_referencia: Optional[str] = None
+    es_demostracion: bool = False
+    licencia: Optional[str] = None
+    fecha_documento: Optional[date] = None
     texto: str
     similitud: float = Field(..., ge=0.0, le=1.0)
     metadatos: Optional[Dict[str, Any]] = None
@@ -144,6 +147,9 @@ class ChatSourceCitation(BaseModel):
     fuente: str
     categoria: Optional[str] = None
     url_o_referencia: Optional[str] = None
+    es_demostracion: bool = False
+    licencia: Optional[str] = None
+    fecha_documento: Optional[date] = None
     similitud: float = Field(..., ge=0.0, le=1.0)
     extracto: str
 

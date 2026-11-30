@@ -17,6 +17,8 @@ import re
 import threading
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from fastapi.concurrency import run_in_threadpool
+
 from app.core.inference_executor import InferenceExecutor, get_inference_executor
 from app.services.ai_contracts import EstadoRespuestaChat, TemaBienestar
 from app.services.ai_exceptions import (
@@ -196,6 +198,10 @@ def _build_citation_item(fragment: Dict[str, Any], max_excerpt_chars: int = 240)
     else:
         extracto = texto
 
+    fecha_doc = fragment.get("fecha_documento")
+    if hasattr(fecha_doc, "isoformat"):
+        fecha_doc = fecha_doc.isoformat()
+
     return {
         "fragmento_id": int(fragment["fragmento_id"]),
         "documento_id": int(fragment["documento_id"]),
@@ -204,6 +210,9 @@ def _build_citation_item(fragment: Dict[str, Any], max_excerpt_chars: int = 240)
         "fuente": str(fragment["fuente"]),
         "categoria": fragment.get("categoria"),
         "url_o_referencia": fragment.get("url_o_referencia"),
+        "es_demostracion": bool(fragment.get("es_demostracion", False)),
+        "licencia": fragment.get("licencia"),
+        "fecha_documento": fecha_doc,
         "similitud": float(fragment["similitud"]),
         "extracto": extracto,
     }
@@ -472,7 +481,8 @@ class GroundedChatService:
 
         cleaned_message = self._validate_message(message)
         settings = self._get_settings()
-        conv = self._get_or_create_conversation(
+        conv = await run_in_threadpool(
+            self._get_or_create_conversation,
             db=db,
             user_id=user_id,
             conversation_id=conversation_id,
@@ -481,7 +491,8 @@ class GroundedChatService:
 
         # 1. Protocolo determinístico de seguridad: prompt injection
         if SafetyService.check_prompt_injection(cleaned_message):
-            msg_id = self._persist_turn(
+            msg_id = await run_in_threadpool(
+                self._persist_turn,
                 db,
                 conversation_id=conv.id,
                 user_text=cleaned_message,
@@ -509,7 +520,8 @@ class GroundedChatService:
 
         # 2. Protocolo determinístico de crisis (sin delegar en el LLM)
         if SafetyService.check_crisis_signals(cleaned_message):
-            msg_id = self._persist_turn(
+            msg_id = await run_in_threadpool(
+                self._persist_turn,
                 db,
                 conversation_id=conv.id,
                 user_text=cleaned_message,
@@ -536,7 +548,7 @@ class GroundedChatService:
             }
 
         # Cargar historial reciente ANTES de insertar el turno actual
-        recent_history = self._load_recent_history(db, conv.id)
+        recent_history = await run_in_threadpool(self._load_recent_history, db, conv.id)
         executor = self._get_executor()
 
         # 3. Clasificación temática (RFDL-01)
@@ -562,7 +574,8 @@ class GroundedChatService:
         # Compuerta estricta de fundamentación: sin evidencia suficiente NO se llama al LLM
         if not retrieval_res.get("evidencia_suficiente") or not retrieved_fragments:
             disciplinas = self._derive_disciplines(selected_categories)
-            msg_id = self._persist_turn(
+            msg_id = await run_in_threadpool(
+                self._persist_turn,
                 db,
                 conversation_id=conv.id,
                 user_text=cleaned_message,
@@ -595,7 +608,8 @@ class GroundedChatService:
         except LLMUnavailableError as exc:
             logger.error("Configuración LLM incompleta en RFDL-03: %s", exc.message)
             disciplinas = self._derive_disciplines(selected_categories)
-            msg_id = self._persist_turn(
+            msg_id = await run_in_threadpool(
+                self._persist_turn,
                 db,
                 conversation_id=conv.id,
                 user_text=cleaned_message,
@@ -608,8 +622,7 @@ class GroundedChatService:
                 "conversacion_id": int(conv.id),
                 "mensaje_id": msg_id,
                 "estado": EstadoRespuestaChat.SERVICIO_NO_DISPONIBLE.value,
-                "es_diagnostico": False,
-                "aviso_alcance": AVISO_ALCANCE_CHAT,
+                "es_diagnostico": False,                "aviso_alcance": AVISO_ALCANCE_CHAT,
                 "respuesta": MENSAJE_SERVICIO_NO_DISPONIBLE,
                 "categorias_tematicas": selected_categories,
                 "disciplinas": disciplinas,
@@ -624,7 +637,8 @@ class GroundedChatService:
         if not api_key:
             logger.error("Configuración LLM incompleta en RFDL-03: GROQ_API_KEY no configurada.")
             disciplinas = self._derive_disciplines(selected_categories)
-            msg_id = self._persist_turn(
+            msg_id = await run_in_threadpool(
+                self._persist_turn,
                 db,
                 conversation_id=conv.id,
                 user_text=cleaned_message,
@@ -650,6 +664,26 @@ class GroundedChatService:
                 "motivo_estado": "groq_api_key_no_configurada",
             }
 
+        # Construcción del contexto acotado y mensajes para el LLM
+        context_block, included_fragments = _build_context_block(
+            retrieved_fragments,
+            max_chars=int(settings.AI_CHAT_MAX_CONTEXT_CHARS),
+        )
+        fragments_by_id: Dict[int, Dict[str, Any]] = {
+            int(frag["fragmento_id"]): frag for frag in included_fragments
+        }
+        llm_messages: List[Dict[str, str]] = [
+            {"role": "system", "content": GROUNDED_SYSTEM_PROMPT},
+            *recent_history,
+            {
+                "role": "user",
+                "content": (
+                    f"FRAGMENTOS AUTORIZADOS:\n{context_block}\n\n"
+                    f"CONSULTA DEL ESTUDIANTE:\n{cleaned_message}"
+                ),
+            },
+        ]
+
         # 6. Llamada al LLM fuera del event loop con timeout configurado
         llm_timeout = float(settings.GROQ_TIMEOUT_SECONDS)
         try:
@@ -657,7 +691,7 @@ class GroundedChatService:
                 self._llm_caller,
                 timeout=llm_timeout,
                 api_key=api_key,
-                model=str(settings.GROQ_MODEL),
+                model=groq_model,
                 messages=llm_messages,
                 temperature=float(settings.GROQ_CHAT_TEMPERATURE),
                 max_tokens=int(settings.GROQ_CHAT_MAX_TOKENS),
@@ -666,7 +700,8 @@ class GroundedChatService:
         except (LLMUnavailableError, LLMInvalidOutputError, InferenceTimeoutError) as exc:
             logger.warning("Fallo en generación LLM RFDL-03: %s", exc.message)
             disciplinas = self._derive_disciplines(selected_categories)
-            msg_id = self._persist_turn(
+            msg_id = await run_in_threadpool(
+                self._persist_turn,
                 db,
                 conversation_id=conv.id,
                 user_text=cleaned_message,
@@ -688,7 +723,7 @@ class GroundedChatService:
                 "evidencia_suficiente": True,
                 "citas_validadas": False,
                 "fuentes": [],
-                "modelo_llm": str(settings.GROQ_MODEL),
+                "modelo_llm": groq_model,
                 "motivo_estado": exc.code.lower(),
             }
 
@@ -698,7 +733,8 @@ class GroundedChatService:
         except LLMInvalidOutputError as exc:
             logger.warning("Salida JSON inválida del LLM: %s", exc.message)
             disciplinas = self._derive_disciplines(selected_categories)
-            msg_id = self._persist_turn(
+            msg_id = await run_in_threadpool(
+                self._persist_turn,
                 db,
                 conversation_id=conv.id,
                 user_text=cleaned_message,
@@ -720,7 +756,7 @@ class GroundedChatService:
                 "evidencia_suficiente": True,
                 "citas_validadas": False,
                 "fuentes": [],
-                "modelo_llm": str(settings.GROQ_MODEL),
+                "modelo_llm": groq_model,
                 "motivo_estado": "llm_invalid_output",
             }
 
@@ -730,7 +766,8 @@ class GroundedChatService:
         disciplinas = self._derive_disciplines(selected_categories, parsed_llm.get("disciplinas"))
 
         if not llm_evidencia or not respuesta_texto:
-            msg_id = self._persist_turn(
+            msg_id = await run_in_threadpool(
+                self._persist_turn,
                 db,
                 conversation_id=conv.id,
                 user_text=cleaned_message,
@@ -752,7 +789,7 @@ class GroundedChatService:
                 "evidencia_suficiente": False,
                 "citas_validadas": True,
                 "fuentes": [],
-                "modelo_llm": str(settings.GROQ_MODEL),
+                "modelo_llm": groq_model,
                 "motivo_estado": "llm_declaro_evidencia_insuficiente",
             }
 
@@ -765,7 +802,8 @@ class GroundedChatService:
         # Ninguna respuesta puede marcarse como fundamentada sin al menos una cita válida recuperada
         if not valid_ids:
             logger.warning("Respuesta LLM descartada por carecer de citas válidas recuperadas.")
-            msg_id = self._persist_turn(
+            msg_id = await run_in_threadpool(
+                self._persist_turn,
                 db,
                 conversation_id=conv.id,
                 user_text=cleaned_message,
@@ -787,7 +825,7 @@ class GroundedChatService:
                 "evidencia_suficiente": False,
                 "citas_validadas": False,
                 "fuentes": [],
-                "modelo_llm": str(settings.GROQ_MODEL),
+                "modelo_llm": groq_model,
                 "motivo_estado": "citas_no_validadas",
             }
 
@@ -797,7 +835,8 @@ class GroundedChatService:
 
         cited_sources = [_build_citation_item(fragments_by_id[fid]) for fid in valid_ids]
 
-        msg_id = self._persist_turn(
+        msg_id = await run_in_threadpool(
+            self._persist_turn,
             db,
             conversation_id=conv.id,
             user_text=cleaned_message,
@@ -820,7 +859,7 @@ class GroundedChatService:
             "evidencia_suficiente": True,
             "citas_validadas": True,
             "fuentes": cited_sources,
-            "modelo_llm": str(settings.GROQ_MODEL),
+            "modelo_llm": groq_model,
             "motivo_estado": None,
         }
 

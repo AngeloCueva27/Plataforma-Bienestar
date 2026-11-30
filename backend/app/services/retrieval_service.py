@@ -1,9 +1,10 @@
 """Servicio RFDL-02: Recuperación semántica de recursos autorizados sobre pgvector.
 
 Realiza búsqueda por similitud coseno únicamente sobre documentos marcados como
-autorizados y activos (`autorizado = True`, `activo = True`), aplica un umbral mínimo
-configurable (`AI_RETRIEVAL_MIN_SIMILARITY`) y declara de forma explícita cuando no
-existe evidencia suficiente (`sin_informacion_suficiente`).
+autorizados y activos (`autorizado = True`, `activo = True`), ajusta `hnsw.ef_search`
+en PostgreSQL para mitigar el posfiltrado, aplica un umbral mínimo configurable
+(`AI_RETRIEVAL_MIN_SIMILARITY`) y declara de forma explícita cuando no existe
+evidencia suficiente (`sin_informacion_suficiente`).
 """
 
 from __future__ import annotations
@@ -11,6 +12,9 @@ from __future__ import annotations
 import logging
 import threading
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import text
 
 from app.core.inference_executor import InferenceExecutor, get_inference_executor
 from app.services.ai_contracts import EstadoRecuperacion, TemaBienestar
@@ -27,6 +31,20 @@ MENSAJE_SIN_INFORMACION = (
 )
 
 
+def _configure_hnsw_ef_search(db: Any, limit: int, min_ef_search: int = 40) -> None:
+    """Ajusta `hnsw.ef_search` en PostgreSQL para reducir pérdida de resultados tras posfiltrado."""
+    bind = getattr(db, "bind", None)
+    dialect = getattr(bind, "dialect", None)
+    if getattr(dialect, "name", None) != "postgresql":
+        return
+
+    ef_search = max(int(min_ef_search), int(limit) * 4)
+    try:
+        db.execute(text(f"SET LOCAL hnsw.ef_search = {ef_search}"))
+    except Exception:
+        logger.debug("No se pudo aplicar SET LOCAL hnsw.ef_search=%s.", ef_search, exc_info=True)
+
+
 def _default_vector_query_runner(
     db: Any,
     query_vector: List[float],
@@ -35,6 +53,8 @@ def _default_vector_query_runner(
 ) -> Sequence[Tuple[Any, Any, float]]:
     """Consulta pgvector ordenada por distancia coseno ascendente (usa índice HNSW)."""
     from app.models.ai_models import Documento, FragmentoDocumento
+
+    _configure_hnsw_ef_search(db, limit=limit)
 
     distance_expr = FragmentoDocumento.embedding.cosine_distance(query_vector).label(
         "cosine_distance"
@@ -176,6 +196,7 @@ class RetrievalService:
             if similarity < threshold:
                 continue
 
+            fecha_doc = getattr(documento, "fecha_documento", None)
             resultados.append(
                 {
                     "fragmento_id": int(fragmento.id),
@@ -186,6 +207,9 @@ class RetrievalService:
                     "tipo_documento": str(documento.tipo_documento),
                     "categoria": documento.categoria,
                     "url_o_referencia": documento.url_o_referencia,
+                    "es_demostracion": bool(getattr(documento, "es_demostracion", False)),
+                    "licencia": getattr(documento, "licencia", None),
+                    "fecha_documento": fecha_doc.isoformat() if hasattr(fecha_doc, "isoformat") else fecha_doc,
                     "texto": str(fragmento.texto),
                     "similitud": round(similarity, 4),
                     "metadatos": fragmento.metadatos,
@@ -243,7 +267,7 @@ class RetrievalService:
         *,
         executor: Optional[InferenceExecutor] = None,
     ) -> Dict[str, Any]:
-        """Vectoriza fuera del event loop y consulta pgvector en la sesión del request."""
+        """Vectoriza y consulta pgvector sin bloquear el event loop de FastAPI."""
         cleaned_query, effective_limit, cleaned_category = self._validate_parameters(
             query=query,
             limit=limit,
@@ -254,7 +278,8 @@ class RetrievalService:
             cleaned_query,
             executor=exec_instance,
         )
-        return self.search_by_vector(
+        return await run_in_threadpool(
+            self.search_by_vector,
             db=db,
             query_text=cleaned_query,
             query_vector=query_vector,
