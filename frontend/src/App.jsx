@@ -5,6 +5,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 // Componentes
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
+import DashboardBienestar from './components/DashboardBienestar';
 
 // Páginas Estudiantes
 import Login from './pages/Login';
@@ -63,12 +64,12 @@ export default function App() {
             <Route path="/bienestar/historial" element={<HistorialBienestar />} />
             <Route path="/bienestar/recomendaciones" element={<Recomendaciones />} />
             <Route path="/bienestar/metas" element={<Metas />} />
+            <Route path="/bienestar/analitica" element={<DashboardBienestar />} />
             <Route path="/perfil" element={<Perfil />} />
 
             {/* Rutas de Especialista (NUEVO) */}
-            <Route path="/bienestar/especialistas" element={<PanelEspecialista />}
-             />
-            <Route path="/bienestar/alertas" element={<Alertas />} /> {/* <-- AGREGA ESTA LÍNEA */}
+            <Route path="/bienestar/especialistas" element={<PanelEspecialista />} />
+            <Route path="/bienestar/alertas" element={<Alertas />} />
 
             {/* Rutas de Administrador */}
             <Route path="/admin/usuarios" element={<AdminUsuarios />} />

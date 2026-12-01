@@ -12,6 +12,10 @@ import {
   ChevronDown,
   ChevronUp,
   Info,
+  Volume2,
+  VolumeX,
+  Play,
+  Filter,
 } from 'lucide-react';
 import { aiService } from '../services/aiService';
 
@@ -25,6 +29,13 @@ const WELCOME_MESSAGE = {
   disciplinas: ['Bienestar Universitario'],
   fuentes: [],
 };
+
+const CATEGORIAS_OPCIONES = [
+  { value: '', label: 'Todas las áreas (General)' },
+  { value: 'bienestar_fisico', label: 'Físico y Nutrición' },
+  { value: 'bienestar_emocional', label: 'Emocional y Psicológico' },
+  { value: 'bienestar_academico', label: 'Académico y Estudio' },
+];
 
 function EstadoBadge({ estado }) {
   if (!estado || estado === 'fundamentada') return null;
@@ -135,7 +146,9 @@ function FuentesCitadas({ fuentes }) {
 export default function ChatbotBienestar() {
   const [isOpen, setIsOpen] = useState(false);
   const [mensaje, setMensaje] = useState('');
+  const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('');
   const [loading, setLoading] = useState(false);
+  const [hablandoId, setHablandoId] = useState(null);
   const [conversacionId, setConversacionId] = useState(() => {
     const saved = localStorage.getItem(STORAGE_CONV_KEY);
     return saved ? Number(saved) : null;
@@ -148,7 +161,55 @@ export default function ChatbotBienestar() {
     mensajesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // 1. Cargar historial persistido de la conversación v1 si existe en localStorage
+  useEffect(() => {
+    return () => {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      setHablandoId(null);
+    }
+  }, [isOpen]);
+
+  const toggleLecturaVoz = (id, texto) => {
+    if (!('speechSynthesis' in window)) {
+      alert('Tu navegador no soporta lectura por voz.');
+      return;
+    }
+
+    const synth = window.speechSynthesis;
+
+    if (hablandoId === id) {
+      synth.cancel();
+      setHablandoId(null);
+      return;
+    }
+
+    synth.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(texto);
+    utterance.lang = 'es-ES';
+    utterance.rate = 1.0;
+
+    utterance.onend = () => setHablandoId(null);
+    utterance.onerror = () => setHablandoId(null);
+
+    setHablandoId(id);
+    synth.speak(utterance);
+  };
+
+  const reproducirUltimaRespuesta = () => {
+    const mensajesAsistente = chat.filter((m) => m.emisor === 'asistente');
+    if (mensajesAsistente.length === 0) return;
+    const ultimo = mensajesAsistente[mensajesAsistente.length - 1];
+    toggleLecturaVoz(ultimo.id, ultimo.contenido);
+  };
+
   useEffect(() => {
     const cargarHistorial = async () => {
       if (!conversacionId) {
@@ -174,14 +235,12 @@ export default function ChatbotBienestar() {
     cargarHistorial();
   }, [conversacionId]);
 
-  // 2. Desplazar al último mensaje al abrir o actualizar el chat
   useEffect(() => {
     if (isOpen) {
       scrollToBottom();
     }
   }, [chat, loading, isOpen]);
 
-  // 3. Enviar mensaje a POST /api/v1/ai/chat
   const enviarMensaje = async (e) => {
     e.preventDefault();
     if (!mensaje.trim() || loading) return;
@@ -200,6 +259,7 @@ export default function ChatbotBienestar() {
     try {
       const data = await aiService.enviarMensajeChat(textoUsuario, {
         conversacionId,
+        categoria: categoriaSeleccionada || null,
       });
 
       if (data.conversacion_id && data.conversacion_id !== conversacionId) {
@@ -224,13 +284,11 @@ export default function ChatbotBienestar() {
       let textoError = 'Error de conexión. Intenta nuevamente más tarde.';
 
       if (status === 429) {
-        textoError =
-          'Has realizado varias consultas seguidas. Espera un momento antes de enviar otro mensaje.';
+        textoError = 'Has realizado varias consultas seguidas. Espera un momento.';
       } else if (status === 401) {
-        textoError = 'Tu sesión expiró. Vuelve a iniciar sesión para usar el asistente.';
+        textoError = 'Tu sesión expiró. Vuelve a iniciar sesión.';
       } else if (status === 503 || status === 504) {
-        textoError =
-          'El servicio de IA no responde en este momento. Inténtalo nuevamente en unos segundos.';
+        textoError = 'El servicio de IA no responde en este momento.';
       }
 
       setChat((prev) => [
@@ -246,14 +304,17 @@ export default function ChatbotBienestar() {
     }
   };
 
-  // 4. Limpiar historial e iniciar una nueva conversación
   const reiniciarChat = async () => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setHablandoId(null);
     try {
       setLoading(true);
       try {
         await aiService.limpiarHistorial();
       } catch {
-        // Si el endpoint legacy no aplica, continuamos limpiando el estado local
+        // Ignorar si no aplica
       }
       localStorage.removeItem(STORAGE_CONV_KEY);
       setConversacionId(null);
@@ -267,7 +328,7 @@ export default function ChatbotBienestar() {
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
       {/* VENTANA DEL CHAT */}
       <div
-        className={`transition-all duration-300 transform origin-bottom-right mb-4 flex flex-col w-[390px] h-[560px] max-h-[82vh] max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden ${
+        className={`transition-all duration-300 transform origin-bottom-right mb-4 flex flex-col w-[390px] h-[610px] max-h-[85vh] max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden ${
           isOpen ? 'scale-100 opacity-100' : 'scale-0 opacity-0 pointer-events-none'
         }`}
       >
@@ -284,7 +345,16 @@ export default function ChatbotBienestar() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={reproducirUltimaRespuesta}
+              title="Reproducir última respuesta"
+              className="text-slate-400 hover:text-sky-600 transition-colors p-1"
+            >
+              <Play className="w-4 h-4 fill-current" />
+            </button>
+
             <ShieldCheck className="w-5 h-5 text-emerald-500" title="Privado y Seguro" />
 
             <button
@@ -307,6 +377,22 @@ export default function ChatbotBienestar() {
           </div>
         </div>
 
+        {/* BARRA DE FILTRO POR CATEGORÍA */}
+        <div className="bg-white border-b border-slate-100 px-4 py-2 flex items-center gap-2">
+          <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          <select
+            value={categoriaSeleccionada}
+            onChange={(e) => setCategoriaSeleccionada(e.target.value)}
+            className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-all font-medium"
+          >
+            {CATEGORIAS_OPCIONES.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {/* Ventana de Mensajes */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50">
           <div className="text-center mb-2">
@@ -321,7 +407,7 @@ export default function ChatbotBienestar() {
               className={`flex ${msg.emisor === 'usuario' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[88%] p-3.5 rounded-2xl shadow-sm ${
+                className={`max-w-[88%] p-3.5 rounded-2xl shadow-sm relative group ${
                   msg.emisor === 'usuario'
                     ? 'bg-sky-600 text-white rounded-tr-none'
                     : msg.emisor === 'sistema'
@@ -329,9 +415,26 @@ export default function ChatbotBienestar() {
                       : 'bg-white border border-slate-200 text-slate-700 rounded-tl-none'
                 }`}
               >
+                {msg.emisor === 'asistente' && msg.id !== 'welcome' && (
+                  <button
+                    type="button"
+                    onClick={() => toggleLecturaVoz(msg.id, msg.contenido)}
+                    className="absolute top-2 right-2 p-1 text-slate-400 hover:text-sky-600 transition-colors bg-white/80 rounded-full shadow-xs"
+                    title={hablandoId === msg.id ? 'Detener lectura' : 'Escuchar respuesta'}
+                  >
+                    {hablandoId === msg.id ? (
+                      <VolumeX className="w-3.5 h-3.5 text-rose-500 animate-pulse" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                )}
+
                 {msg.emisor === 'asistente' && <EstadoBadge estado={msg.estado} />}
 
-                <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.contenido}</p>
+                <p className="text-sm whitespace-pre-wrap leading-relaxed pr-5">
+                  {msg.contenido}
+                </p>
 
                 {msg.disciplinas && msg.disciplinas.length > 0 && (
                   <div

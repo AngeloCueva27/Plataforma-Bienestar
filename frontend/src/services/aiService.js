@@ -6,7 +6,7 @@ export const aiService = {
    * @param {string} mensaje
    * @param {object} [opciones]
    * @param {number|null} [opciones.conversacionId]
-   * @param {string|null} [opciones.categoria]
+   * @param {string|null} [opciones.categoria] - Ej: 'bienestar_fisico', 'bienestar_emocional', 'bienestar_academico'
    * @param {number|null} [opciones.limiteFuentes]
    */
   enviarMensajeChat: async (mensaje, opciones = {}) => {
@@ -30,6 +30,10 @@ export const aiService = {
 
   /**
    * Búsqueda semántica directa sobre documentos autorizados (RFDL-02).
+   * @param {string} consulta
+   * @param {object} [opciones]
+   * @param {number|null} [opciones.limite]
+   * @param {string|null} [opciones.categoria]
    */
   buscarConocimiento: async (consulta, opciones = {}) => {
     const payload = { consulta };
@@ -42,6 +46,7 @@ export const aiService = {
 
   /**
    * Clasificación temática no diagnóstica (RFDL-01).
+   * @param {string} texto
    */
   clasificarConsulta: async (texto) => {
     const response = await api.post('/api/v1/ai/classify', { texto });
@@ -49,7 +54,15 @@ export const aiService = {
   },
 
   /**
-   * Limpia el historial previo del usuario (endpoint legacy si sigue activo).
+   * Obtiene el resumen analítico y métricas de bienestar del usuario autenticado.
+   */
+  obtenerAnaliticaBienestar: async () => {
+    const response = await api.get('/api/v1/ai/analytics/summary');
+    return response.data;
+  },
+
+  /**
+   * Limpia el historial previo del usuario.
    */
   limpiarHistorial: async () => {
     const response = await api.delete('/ai/historial');

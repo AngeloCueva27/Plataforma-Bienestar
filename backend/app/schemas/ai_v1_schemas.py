@@ -229,3 +229,15 @@ class ChatHistoryResponse(BaseModel):
     estado: str
     total_mensajes: int = Field(..., ge=0)
     mensajes: List[ChatHistoryItem] = Field(default_factory=list)
+
+class ProgresoSemanalSchema(BaseModel):
+    labels: List[str]
+    valores: List[int]
+
+
+class AnalyticsSummaryResponse(BaseModel):
+    total_consultas: int
+    indice_bienestar_general: int
+    alertas_activas: int
+    distribucion_disciplinas: Dict[str, int]
+    progreso_semanal: ProgresoSemanalSchema

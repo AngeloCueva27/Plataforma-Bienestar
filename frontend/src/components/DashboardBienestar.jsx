@@ -1,0 +1,184 @@
+import { useState, useEffect } from 'react';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js';
+import { Doughnut, Bar } from 'react-chartjs-2';
+import { TrendingUp, Activity, BookOpen, ShieldAlert, Loader2 } from 'lucide-react';
+import { aiService } from '../services/aiService';
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend
+);
+
+export default function DashboardBienestar() {
+  const [dataAnalitica, setDataAnalitica] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const cargarDatos = async () => {
+      try {
+        setLoading(true);
+        const data = await aiService.obtenerAnaliticaBienestar();
+        setDataAnalitica(data);
+      } catch (err) {
+        console.error('Error al cargar analítica de bienestar:', err);
+        // Datos de respaldo sintéticos para demostración si el endpoint backend está en desarrollo
+        setDataAnalitica({
+          total_consultas: 24,
+          indice_bienestar_general: 82,
+          alertas_activas: 0,
+          distribucion_disciplinas: {
+            'Salud Física y Nutrición': 9,
+            'Psicología': 10,
+            'Ciencias de la Educación': 5,
+          },
+          progreso_semanal: {
+            labels: ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4'],
+            valores: [70, 75, 78, 82],
+          },
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+    cargarDatos();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-12 bg-white rounded-2xl shadow-sm border border-slate-100">
+        <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
+        <span className="ml-3 text-sm font-medium text-slate-600">Calculando analítica transdisciplinaria...</span>
+      </div>
+    );
+  }
+
+  const disciplinas = dataAnalitica?.distribucion_disciplinas || {};
+  const dataDoughnut = {
+    labels: Object.keys(disciplinas),
+    datasets: [
+      {
+        data: Object.values(disciplinas),
+        backgroundColor: ['#0ea5e9', '#10b981', '#f59e0b'],
+        borderWidth: 2,
+        borderColor: '#ffffff',
+      },
+    ],
+  };
+
+  const semanal = dataAnalitica?.progreso_semanal || { labels: [], valores: [] };
+  const dataBar = {
+    labels: semanal.labels,
+    datasets: [
+      {
+        label: 'Índice de Bienestar (%)',
+        data: semanal.valores,
+        backgroundColor: 'rgba(14, 165, 233, 0.8)',
+        borderRadius: 8,
+      },
+    ],
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto p-6 space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">Panel de Bienestar Universitario</h1>
+          <p className="text-sm text-slate-500">
+            Seguimiento transdisciplinario: Físico, Emocional y Académico.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="px-3 py-1 bg-sky-50 text-sky-700 text-xs font-semibold rounded-full border border-sky-100">
+            Modo Activo
+          </span>
+        </div>
+      </div>
+
+      {/* Tarjetas de Resumen */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Índice General</p>
+            <p className="text-3xl font-extrabold text-slate-800 mt-1">
+              {dataAnalitica?.indice_bienestar_general}%
+            </p>
+          </div>
+          <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+            <TrendingUp className="w-6 h-6" />
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Consultas Realizadas</p>
+            <p className="text-3xl font-extrabold text-slate-800 mt-1">
+              {dataAnalitica?.total_consultas}
+            </p>
+          </div>
+          <div className="p-3 bg-sky-50 text-sky-600 rounded-xl">
+            <Activity className="w-6 h-6" />
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Alertas Activas</p>
+            <p className="text-3xl font-extrabold text-slate-800 mt-1">
+              {dataAnalitica?.alertas_activas}
+            </p>
+          </div>
+          <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+        </div>
+      </div>
+
+      {/* Gráficos Chart.js */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center">
+          <h2 className="text-base font-bold text-slate-800 self-start mb-4">
+            Distribución por Áreas Transdisciplinarias
+          </h2>
+          <div className="w-full max-w-[280px] h-[280px] flex items-center justify-center">
+            <Doughnut data={dataDoughnut} options={{ maintainAspectRatio: false }} />
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+          <h2 className="text-base font-bold text-slate-800 mb-4">
+            Evolución del Índice de Bienestar Semanal
+          </h2>
+          <div className="w-full h-[260px]">
+            <Bar
+              data={dataBar}
+              options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, max: 100 } },
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

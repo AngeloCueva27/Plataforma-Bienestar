@@ -40,6 +40,74 @@ router = APIRouter(
     tags=["IA v1 - RFDL"],
 )
 
+from datetime import datetime, timedelta
+from app.models.ai_models import ConversacionChat, MensajeChat
+from app.schemas.ai_v1_schemas import AnalyticsSummaryResponse
+
+
+@router.get("/analytics/summary", response_model=AnalyticsSummaryResponse)
+def get_analytics_summary(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """Calcula métricas transdisciplinarias y evolución semanal a partir del historial del usuario."""
+    mensajes_asistente = (
+        db.query(MensajeChat)
+        .join(ConversacionChat, MensajeChat.conversacion_id == ConversacionChat.id)
+        .filter(
+            ConversacionChat.usuario_id == current_user.id,
+            MensajeChat.emisor == "asistente",
+        )
+        .order_by(MensajeChat.fecha_creacion.asc())
+        .all()
+    )
+
+    total_consultas = len(mensajes_asistente)
+    alertas_activas = sum(1 for m in mensajes_asistente if m.requiere_apoyo_profesional)
+
+    # Distribución por disciplinas transdisciplinarias
+    distribucion = {
+        "Salud Física y Nutrición": 0,
+        "Psicología": 0,
+        "Ciencias de la Educación": 0,
+    }
+    for msg in mensajes_asistente:
+        for disc in (msg.disciplinas or []):
+            if disc in distribucion:
+                distribucion[disc] += 1
+
+    # Índice de bienestar base (penaliza alertas activas, acotado entre 40 y 100)
+    if total_consultas == 0:
+        indice_general = 80
+    else:
+        ratio_alertas = alertas_activas / total_consultas
+        indice_general = max(40, min(100, int(round(90 - (ratio_alertas * 45)))))
+
+    # Evolución de las últimas 4 semanas
+    ahora = datetime.utcnow()
+    labels = ["Sem 1", "Sem 2", "Sem 3", "Sem 4"]
+    valores = []
+    for i in range(4):
+        inicio = ahora - timedelta(days=7 * (4 - i))
+        fin = ahora - timedelta(days=7 * (3 - i))
+        msgs_semana = [
+            m for m in mensajes_asistente
+            if m.fecha_creacion and inicio <= m.fecha_creacion.replace(tzinfo=None) < fin
+        ]
+        if not msgs_semana:
+            valores.append(indice_general)
+        else:
+            alertas_sem = sum(1 for m in msgs_semana if m.requiere_apoyo_profesional)
+            puntaje = max(40, min(100, int(round(90 - (alertas_sem / len(msgs_semana)) * 45))))
+            valores.append(puntaje)
+
+    return AnalyticsSummaryResponse(
+        total_consultas=total_consultas,
+        indice_bienestar_general=indice_general,
+        alertas_activas=alertas_activas,
+        distribucion_disciplinas=distribucion,
+        progreso_semanal={"labels": labels, "valores": valores},
+    )
 
 @router.post(
     "/classify",

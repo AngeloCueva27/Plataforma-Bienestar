@@ -1,14 +1,25 @@
 import { NavLink } from 'react-router-dom';
-import { 
-  LayoutDashboard, PlusCircle, History, Lightbulb, Target, 
-  Users, User, HeartPulse, ShieldCheck, GraduationCap, KeyRound,
-  ClipboardCheck, Bell
+import {
+  LayoutDashboard,
+  PlusCircle,
+  History,
+  Lightbulb,
+  Target,
+  BarChart3,
+  Users,
+  User,
+  HeartPulse,
+  ShieldCheck,
+  GraduationCap,
+  KeyRound,
+  ClipboardCheck,
+  Bell,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Sidebar() {
   const { user } = useAuth();
-  
+
   // Extraemos el rol. Si no hay, asumimos estudiante
   const userRole = user?.rol || 'estudiante';
 
@@ -20,23 +31,30 @@ export default function Sidebar() {
     { path: '/bienestar/historial', label: 'Historial', icon: History, roles: ['estudiante'] },
     { path: '/bienestar/recomendaciones', label: 'Recomendaciones', icon: Lightbulb, roles: ['estudiante'] },
     { path: '/bienestar/metas', label: 'Metas', icon: Target, roles: ['estudiante'] },
-    { path: '/perfil', label: 'Mi Perfil', icon: User, roles: ['estudiante', 'psicologo', 'nutricionista', 'educador', 'especialista'] },
+    { path: '/bienestar/analitica', label: 'Analítica IA', icon: BarChart3, roles: ['estudiante'] },
     { path: '/bienestar/alertas', label: 'Mis Alertas', icon: Bell, roles: ['estudiante'] },
+    {
+      path: '/perfil',
+      label: 'Mi Perfil',
+      icon: User,
+      roles: ['estudiante', 'psicologo', 'nutricionista', 'educador', 'especialista'],
+    },
+
     // --- RUTAS DE ESPECIALISTAS (Oculto para estudiantes) ---
-    { 
-      path: '/bienestar/especialistas', 
-      label: 'Panel Especialista', 
-      icon: ClipboardCheck, 
-      roles: ['especialista', 'psicologo', 'nutricionista', 'educador'] 
+    {
+      path: '/bienestar/especialistas',
+      label: 'Panel Especialista',
+      icon: ClipboardCheck,
+      roles: ['especialista', 'psicologo', 'nutricionista', 'educador'],
     },
 
     // --- RUTAS DE ADMINISTRADOR Y ESPECIALISTAS ---
     { path: '/admin/usuarios', label: 'Gestión de Usuarios', icon: Users, roles: ['admin'] },
-    { 
-      path: '/admin/estudiantes', 
-      label: 'Perfiles Estudiantiles', 
-      icon: GraduationCap, 
-      roles: ['admin', 'psicologo', 'nutricionista', 'educador', 'especialista'] 
+    {
+      path: '/admin/estudiantes',
+      label: 'Perfiles Estudiantiles',
+      icon: GraduationCap,
+      roles: ['admin', 'psicologo', 'nutricionista', 'educador', 'especialista'],
     },
     { path: '/admin/auditoria', label: 'Auditoría', icon: ShieldCheck, roles: ['admin'] },
     { path: '/admin/restablecer', label: 'Restablecer Contraseñas', icon: KeyRound, roles: ['admin'] },

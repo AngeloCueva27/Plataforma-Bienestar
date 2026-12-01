@@ -355,3 +355,44 @@ def test_endpoints_ai_v1_classify_search_chat_y_history(client_autenticado):
         app.dependency_overrides.pop(get_classification_service, None)
         app.dependency_overrides.pop(get_retrieval_service, None)
         app.dependency_overrides.pop(get_grounded_chat_service, None)
+
+def test_analytics_summary_calcula_metricas_transdisciplinarias():
+    from datetime import datetime
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from app.routers.ai_v1_router import get_analytics_summary
+
+    ahora = datetime.utcnow()
+    mensajes_fake = [
+        SimpleNamespace(
+            disciplinas=["Salud Física y Nutrición"],
+            requiere_apoyo_profesional=False,
+            fecha_creacion=ahora,
+        ),
+        SimpleNamespace(
+            disciplinas=["Psicología", "Ciencias de la Educación"],
+            requiere_apoyo_profesional=True,
+            fecha_creacion=ahora,
+        ),
+    ]
+
+    db_mock = MagicMock()
+    (
+        db_mock.query.return_value
+        .join.return_value
+        .filter.return_value
+        .order_by.return_value
+        .all.return_value
+    ) = mensajes_fake
+
+    user_fake = SimpleNamespace(id=1)
+    res = get_analytics_summary(db=db_mock, current_user=user_fake)
+
+    assert res.total_consultas == 2
+    assert res.alertas_activas == 1
+    assert res.distribucion_disciplinas["Salud Física y Nutrición"] == 1
+    assert res.distribucion_disciplinas["Psicología"] == 1
+    assert res.distribucion_disciplinas["Ciencias de la Educación"] == 1
+    assert 40 <= res.indice_bienestar_general <= 100
+    assert len(res.progreso_semanal.labels) == 4
+    assert len(res.progreso_semanal.valores) == 4
