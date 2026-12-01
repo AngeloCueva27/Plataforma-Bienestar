@@ -392,3 +392,30 @@ def test_analytics_summary_calcula_metricas_transdisciplinarias():
     assert 40 <= res.indice_bienestar_general <= 100
     assert len(res.progreso_semanal.labels) == 4
     assert len(res.progreso_semanal.valores) == 4
+
+def test_analytics_summary_admin_no_filtra_por_usuario():
+    from datetime import datetime
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from app.routers.ai_v1_router import get_analytics_summary
+
+    ahora = datetime.utcnow()
+    mensajes_globales = [
+        SimpleNamespace(
+            disciplinas=["Psicología"],
+            requiere_apoyo_profesional=False,
+            fecha_creacion=ahora,
+        ),
+    ]
+
+    db_mock = MagicMock()
+    query_mock = db_mock.query.return_value.join.return_value
+    query_mock.filter.return_value = query_mock
+    query_mock.order_by.return_value.all.return_value = mensajes_globales
+
+    admin_fake = SimpleNamespace(id=99, rol="admin")
+    res = get_analytics_summary(db=db_mock, current_user=admin_fake)
+
+    assert res.total_consultas == 1
+    # Solo debe haberse llamado a .filter() una vez (emisor == "asistente"), no por usuario_id
+    assert query_mock.filter.call_count == 1

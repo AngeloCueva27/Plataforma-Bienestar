@@ -14,6 +14,7 @@ import {
 import { Doughnut, Bar } from 'react-chartjs-2';
 import { TrendingUp, Activity, ShieldAlert, Loader2, Download } from 'lucide-react';
 import { aiService } from '../services/aiService';
+import { useAuth } from '../context/AuthContext';
 
 ChartJS.register(
   CategoryScale,
@@ -28,8 +29,12 @@ ChartJS.register(
 );
 
 export default function DashboardBienestar() {
+  const { user } = useAuth();
   const [dataAnalitica, setDataAnalitica] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const rolUsuario = user?.rol || 'estudiante';
+  const esVistaInstitucional = rolUsuario !== 'estudiante';
 
   useEffect(() => {
     const cargarDatos = async () => {
@@ -105,18 +110,33 @@ export default function DashboardBienestar() {
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Panel de Bienestar Universitario</h1>
-          <p className="text-sm text-slate-500">
-            Seguimiento transdisciplinario: Físico, Emocional y Académico.
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl font-bold text-slate-800">
+              {esVistaInstitucional
+                ? 'Analítica Institucional de Bienestar'
+                : 'Panel de Bienestar Universitario'}
+            </h1>
+            <span
+              className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
+                esVistaInstitucional
+                  ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                  : 'bg-sky-50 text-sky-700 border-sky-200'
+              }`}
+            >
+              {esVistaInstitucional ? 'Vista Institucional' : 'Vista Individual'}
+            </span>
+          </div>
+          <p className="text-sm text-slate-500 mt-1">
+            {esVistaInstitucional
+              ? 'Consolidado global de consultas, alertas y áreas transdisciplinarias del campus.'
+              : 'Seguimiento transdisciplinario personal: Físico, Emocional y Académico.'}
           </p>
           <p className="hidden print:block text-xs text-slate-400 mt-1">
             Reporte generado el {new Date().toLocaleDateString('es-PE')}
           </p>
         </div>
+
         <div className="flex items-center gap-3 print:hidden">
-          <span className="px-3 py-1 bg-sky-50 text-sky-700 text-xs font-semibold rounded-full border border-sky-100">
-            Modo Activo
-          </span>
           <button
             type="button"
             onClick={handleExportarPDF}
