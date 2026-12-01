@@ -447,3 +447,49 @@ def test_analytics_summary_filtra_por_dias():
     assert res.total_consultas == 1
     # Debe filtrar por emisor == "asistente" y por fecha_creacion >= fecha_limite (2 llamadas)
     assert query_mock.filter.call_count == 2
+
+
+def test_persist_turn_crea_alerta_si_requiere_apoyo():
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from app.models.ai_models import AlertaBienestar
+    from app.services.grounded_chat_service import GroundedChatService
+
+    service = GroundedChatService()
+    db_mock = MagicMock()
+    db_mock.query.return_value.filter.return_value.first.return_value = SimpleNamespace(
+        id=10, usuario_id=7
+    )
+
+    def _fake_refresh(obj):
+        obj.id = 55
+
+    db_mock.refresh.side_effect = _fake_refresh
+
+    msg_id = service._persist_turn(
+        db_mock,
+        conversation_id=10,
+        user_text="Me siento muy mal y no puedo dormir hace semanas",
+        assistant_text="Te recomiendo acudir a orientación psicológica.",
+        disciplinas=["Psicología"],
+        fuentes=[],
+        requiere_apoyo_profesional=True,
+    )
+
+    assert msg_id == 55
+    objetos_agregados = [call.args[0] for call in db_mock.add.call_args_list]
+    assert any(isinstance(obj, AlertaBienestar) for obj in objetos_agregados)
+
+
+def test_casos_pendientes_bloquea_rol_estudiante():
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    import pytest
+    from fastapi import HTTPException
+    from app.routers.especialista_validaciones import obtener_casos_anonimos
+
+    estudiante = SimpleNamespace(id=3, rol="estudiante")
+    with pytest.raises(HTTPException) as exc:
+        obtener_casos_anonimos(db=MagicMock(), current_user=estudiante)
+
+    assert exc.value.status_code == 403

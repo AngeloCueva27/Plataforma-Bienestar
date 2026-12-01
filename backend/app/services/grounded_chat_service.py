@@ -382,7 +382,7 @@ class GroundedChatService:
         fuentes: List[Dict[str, Any]],
         requiere_apoyo_profesional: bool,
     ) -> int:
-        from app.models.ai_models import MensajeChat
+        from app.models.ai_models import AlertaBienestar, ConversacionChat, MensajeChat
 
         msg_user = MensajeChat(
             conversacion_id=conversation_id,
@@ -399,6 +399,29 @@ class GroundedChatService:
         )
         db.add(msg_user)
         db.add(msg_assistant)
+
+        if requiere_apoyo_profesional:
+            conversacion = (
+                db.query(ConversacionChat)
+                .filter(ConversacionChat.id == conversation_id)
+                .first()
+            )
+            usuario_id = getattr(conversacion, "usuario_id", None)
+            if isinstance(usuario_id, int):
+                alerta = AlertaBienestar(
+                    usuario_id=usuario_id,
+                    tipo="chatbot_ia",
+                    nivel="alto",
+                    regla_activada="deteccion_apoyo_profesional_chatbot",
+                    titulo="Alerta crítica detectada por el asistente IA",
+                    descripcion=(user_text or "").strip()[:500] or "Consulta marcada para apoyo profesional.",
+                    recomendacion=(assistant_text or "").strip()[:1000] or "Se recomienda seguimiento profesional.",
+                    disciplinas=disciplinas or ["Bienestar Universitario"],
+                    requiere_apoyo_profesional=True,
+                    leida=False,
+                )
+                db.add(alerta)
+
         db.commit()
         db.refresh(msg_assistant)
         return int(msg_assistant.id)
