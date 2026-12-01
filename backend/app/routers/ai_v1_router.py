@@ -1,5 +1,7 @@
 """Router /api/v1/ai para los requerimientos inteligentes RFDL-01, RFDL-02 y RFDL-03."""
 
+from datetime import datetime, timedelta
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
@@ -8,9 +10,11 @@ from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.core.security import get_current_user
 from app.db.session import get_db
+from app.models.ai_models import ConversacionChat, MensajeChat
 from app.models.user import User
 from app.schemas.ai_v1_schemas import (
     AIErrorResponse,
+    AnalyticsSummaryResponse,
     ChatHistoryResponse,
     ChatV1Request,
     ChatV1Response,
@@ -40,27 +44,25 @@ router = APIRouter(
     tags=["IA v1 - RFDL"],
 )
 
-from datetime import datetime, timedelta
-from app.models.ai_models import ConversacionChat, MensajeChat
-from app.schemas.ai_v1_schemas import AnalyticsSummaryResponse
-
 
 @router.get("/analytics/summary", response_model=AnalyticsSummaryResponse)
 def get_analytics_summary(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """Calcula métricas transdisciplinarias y evolución semanal a partir del historial del usuario."""
-    mensajes_asistente = (
+    """Calcula métricas transdisciplinarias individuales (estudiante) o institucionales (especialista/admin)."""
+    rol_usuario = getattr(current_user, "rol", "estudiante") or "estudiante"
+
+    query = (
         db.query(MensajeChat)
         .join(ConversacionChat, MensajeChat.conversacion_id == ConversacionChat.id)
-        .filter(
-            ConversacionChat.usuario_id == current_user.id,
-            MensajeChat.emisor == "asistente",
-        )
-        .order_by(MensajeChat.fecha_creacion.asc())
-        .all()
+        .filter(MensajeChat.emisor == "asistente")
     )
+
+    if rol_usuario == "estudiante":
+        query = query.filter(ConversacionChat.usuario_id == current_user.id)
+
+    mensajes_asistente = query.order_by(MensajeChat.fecha_creacion.asc()).all()
 
     total_consultas = len(mensajes_asistente)
     alertas_activas = sum(1 for m in mensajes_asistente if m.requiere_apoyo_profesional)
@@ -108,6 +110,7 @@ def get_analytics_summary(
         distribucion_disciplinas=distribucion,
         progreso_semanal={"labels": labels, "valores": valores},
     )
+
 
 @router.post(
     "/classify",

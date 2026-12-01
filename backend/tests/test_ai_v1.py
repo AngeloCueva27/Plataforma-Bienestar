@@ -377,15 +377,11 @@ def test_analytics_summary_calcula_metricas_transdisciplinarias():
     ]
 
     db_mock = MagicMock()
-    (
-        db_mock.query.return_value
-        .join.return_value
-        .filter.return_value
-        .order_by.return_value
-        .all.return_value
-    ) = mensajes_fake
+    query_mock = db_mock.query.return_value.join.return_value
+    query_mock.filter.return_value = query_mock
+    query_mock.order_by.return_value.all.return_value = mensajes_fake
 
-    user_fake = SimpleNamespace(id=1)
+    user_fake = SimpleNamespace(id=1, rol="estudiante")
     res = get_analytics_summary(db=db_mock, current_user=user_fake)
 
     assert res.total_consultas == 2
