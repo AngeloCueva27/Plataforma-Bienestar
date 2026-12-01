@@ -64,7 +64,7 @@ export default function Sidebar() {
   const filteredNavItems = navItems.filter((item) => item.roles.includes(userRole));
 
   return (
-    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col h-full">
+    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col h-full print:hidden">
       <div className="p-5 flex items-center gap-3 border-b border-slate-800">
         <div className="p-2 bg-sky-500 text-white rounded-lg">
           <HeartPulse className="w-6 h-6" />

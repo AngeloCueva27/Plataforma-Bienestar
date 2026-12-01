@@ -12,7 +12,7 @@ import {
   Legend,
 } from 'chart.js';
 import { Doughnut, Bar } from 'react-chartjs-2';
-import { TrendingUp, Activity, BookOpen, ShieldAlert, Loader2 } from 'lucide-react';
+import { TrendingUp, Activity, ShieldAlert, Loader2, Download } from 'lucide-react';
 import { aiService } from '../services/aiService';
 
 ChartJS.register(
@@ -30,7 +30,6 @@ ChartJS.register(
 export default function DashboardBienestar() {
   const [dataAnalitica, setDataAnalitica] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
   useEffect(() => {
     const cargarDatos = async () => {
@@ -40,7 +39,6 @@ export default function DashboardBienestar() {
         setDataAnalitica(data);
       } catch (err) {
         console.error('Error al cargar analítica de bienestar:', err);
-        // Datos de respaldo sintéticos para demostración si el endpoint backend está en desarrollo
         setDataAnalitica({
           total_consultas: 24,
           indice_bienestar_general: 82,
@@ -62,11 +60,17 @@ export default function DashboardBienestar() {
     cargarDatos();
   }, []);
 
+  const handleExportarPDF = () => {
+    window.print();
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center p-12 bg-white rounded-2xl shadow-sm border border-slate-100">
         <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
-        <span className="ml-3 text-sm font-medium text-slate-600">Calculando analítica transdisciplinaria...</span>
+        <span className="ml-3 text-sm font-medium text-slate-600">
+          Calculando analítica transdisciplinaria...
+        </span>
       </div>
     );
   }
@@ -105,11 +109,22 @@ export default function DashboardBienestar() {
           <p className="text-sm text-slate-500">
             Seguimiento transdisciplinario: Físico, Emocional y Académico.
           </p>
+          <p className="hidden print:block text-xs text-slate-400 mt-1">
+            Reporte generado el {new Date().toLocaleDateString('es-PE')}
+          </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 print:hidden">
           <span className="px-3 py-1 bg-sky-50 text-sky-700 text-xs font-semibold rounded-full border border-sky-100">
             Modo Activo
           </span>
+          <button
+            type="button"
+            onClick={handleExportarPDF}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-sm"
+          >
+            <Download className="w-4 h-4" />
+            Exportar PDF
+          </button>
         </div>
       </div>
 
@@ -117,7 +132,9 @@ export default function DashboardBienestar() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Índice General</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Índice General
+            </p>
             <p className="text-3xl font-extrabold text-slate-800 mt-1">
               {dataAnalitica?.indice_bienestar_general}%
             </p>
@@ -129,7 +146,9 @@ export default function DashboardBienestar() {
 
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Consultas Realizadas</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Consultas Realizadas
+            </p>
             <p className="text-3xl font-extrabold text-slate-800 mt-1">
               {dataAnalitica?.total_consultas}
             </p>
@@ -141,7 +160,9 @@ export default function DashboardBienestar() {
 
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Alertas Activas</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Alertas Activas
+            </p>
             <p className="text-3xl font-extrabold text-slate-800 mt-1">
               {dataAnalitica?.alertas_activas}
             </p>

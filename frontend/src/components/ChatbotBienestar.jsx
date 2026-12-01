@@ -325,7 +325,7 @@ export default function ChatbotBienestar() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end print:hidden">
       {/* VENTANA DEL CHAT */}
       <div
         className={`transition-all duration-300 transform origin-bottom-right mb-4 flex flex-col w-[390px] h-[610px] max-h-[85vh] max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden ${
