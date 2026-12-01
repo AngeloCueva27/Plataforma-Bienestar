@@ -28,9 +28,17 @@ ChartJS.register(
   Legend
 );
 
+const PERIODOS_LABELS = {
+  '7': 'Últimos 7 días',
+  '30': 'Últimos 30 días',
+  '90': 'Últimos 90 días',
+  all: 'Todo el histórico',
+};
+
 export default function DashboardBienestar() {
   const { user } = useAuth();
   const [dataAnalitica, setDataAnalitica] = useState(null);
+  const [periodo, setPeriodo] = useState('30');
   const [loading, setLoading] = useState(true);
 
   const rolUsuario = user?.rol || 'estudiante';
@@ -40,7 +48,8 @@ export default function DashboardBienestar() {
     const cargarDatos = async () => {
       try {
         setLoading(true);
-        const data = await aiService.obtenerAnaliticaBienestar();
+        const diasParam = periodo === 'all' ? null : Number(periodo);
+        const data = await aiService.obtenerAnaliticaBienestar(diasParam);
         setDataAnalitica(data);
       } catch (err) {
         console.error('Error al cargar analítica de bienestar:', err);
@@ -63,7 +72,7 @@ export default function DashboardBienestar() {
       }
     };
     cargarDatos();
-  }, []);
+  }, [periodo]);
 
   const handleExportarPDF = () => {
     window.print();
@@ -132,11 +141,23 @@ export default function DashboardBienestar() {
               : 'Seguimiento transdisciplinario personal: Físico, Emocional y Académico.'}
           </p>
           <p className="hidden print:block text-xs text-slate-400 mt-1">
-            Reporte generado el {new Date().toLocaleDateString('es-PE')}
+            Período: {PERIODOS_LABELS[periodo]} · Reporte generado el{' '}
+            {new Date().toLocaleDateString('es-PE')}
           </p>
         </div>
 
         <div className="flex items-center gap-3 print:hidden">
+          <select
+            value={periodo}
+            onChange={(e) => setPeriodo(e.target.value)}
+            className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500"
+          >
+            <option value="7">Últimos 7 días</option>
+            <option value="30">Últimos 30 días</option>
+            <option value="90">Últimos 90 días</option>
+            <option value="all">Todo el histórico</option>
+          </select>
+
           <button
             type="button"
             onClick={handleExportarPDF}

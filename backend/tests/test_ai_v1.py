@@ -419,3 +419,31 @@ def test_analytics_summary_admin_no_filtra_por_usuario():
     assert res.total_consultas == 1
     # Solo debe haberse llamado a .filter() una vez (emisor == "asistente"), no por usuario_id
     assert query_mock.filter.call_count == 1
+
+
+def test_analytics_summary_filtra_por_dias():
+    from datetime import datetime
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+    from app.routers.ai_v1_router import get_analytics_summary
+
+    ahora = datetime.utcnow()
+    mensajes_fake = [
+        SimpleNamespace(
+            disciplinas=["Salud Física y Nutrición"],
+            requiere_apoyo_profesional=False,
+            fecha_creacion=ahora,
+        ),
+    ]
+
+    db_mock = MagicMock()
+    query_mock = db_mock.query.return_value.join.return_value
+    query_mock.filter.return_value = query_mock
+    query_mock.order_by.return_value.all.return_value = mensajes_fake
+
+    admin_fake = SimpleNamespace(id=99, rol="admin")
+    res = get_analytics_summary(dias=30, db=db_mock, current_user=admin_fake)
+
+    assert res.total_consultas == 1
+    # Debe filtrar por emisor == "asistente" y por fecha_creacion >= fecha_limite (2 llamadas)
+    assert query_mock.filter.call_count == 2

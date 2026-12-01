@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
@@ -47,6 +47,7 @@ router = APIRouter(
 
 @router.get("/analytics/summary", response_model=AnalyticsSummaryResponse)
 def get_analytics_summary(
+    dias: int | None = Query(default=None, ge=1, le=365, description="Filtrar últimos N días"),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
@@ -61,6 +62,10 @@ def get_analytics_summary(
 
     if rol_usuario == "estudiante":
         query = query.filter(ConversacionChat.usuario_id == current_user.id)
+
+    if isinstance(dias, int):
+        fecha_limite = datetime.utcnow() - timedelta(days=dias)
+        query = query.filter(MensajeChat.fecha_creacion >= fecha_limite)
 
     mensajes_asistente = query.order_by(MensajeChat.fecha_creacion.asc()).all()
 

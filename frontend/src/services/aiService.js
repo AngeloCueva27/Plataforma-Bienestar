@@ -56,8 +56,9 @@ export const aiService = {
   /**
    * Obtiene el resumen analítico y métricas de bienestar del usuario autenticado.
    */
-  obtenerAnaliticaBienestar: async () => {
-    const response = await api.get('/api/v1/ai/analytics/summary');
+  obtenerAnaliticaBienestar: async (dias = null) => {
+    const params = dias ? { dias } : {};
+    const response = await api.get('/api/v1/ai/analytics/summary', { params });
     return response.data;
   },
 
